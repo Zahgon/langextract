@@ -50,7 +50,7 @@ class LcsSpan(typing.NamedTuple):
 
   @property
   def span_len(self) -> int:
-    return 0 if self.start < 0 else self.end - self.start + 1
+    pass
 
 
 _FUZZY_ALIGNMENT_MIN_THRESHOLD = 0.75
@@ -108,7 +108,7 @@ class AbstractResolver(abc.ABC):
   @property
   def fence_output(self) -> bool:
     """Returns whether fenced output is expected."""
-    return self._fence_output
+    pass
 
   @fence_output.setter
   def fence_output(self, fence_output: bool) -> None:
@@ -117,17 +117,17 @@ class AbstractResolver(abc.ABC):
     Args:
       fence_output: Whether to expect fenced output.
     """
-    self._fence_output = fence_output
+    pass
 
   @property
   def format_type(self) -> data.FormatType:
     """Returns the format type."""
-    return self._format_type
+    pass
 
   @format_type.setter
   def format_type(self, new_format_type: data.FormatType) -> None:
     """Sets a new format type."""
-    self._format_type = new_format_type
+    pass
 
   @abc.abstractmethod
   def resolve(
@@ -286,34 +286,7 @@ class Resolver(AbstractResolver):
         ResolverParsingError: If the content within the string cannot be parsed
         due to formatting errors, or if the parsed content is not as expected.
     """
-    logging.debug("Starting resolver process for input text.")
-    logging.debug("Input Text: %s", input_text)
-
-    try:
-      constraint = getattr(self, "_constraint", schema.Constraint())
-      strict = getattr(constraint, "strict", False)
-      extraction_data = self.format_handler.parse_output(
-          input_text, strict=strict
-      )
-      logging.debug("Parsed content: %s", extraction_data)
-
-    except exceptions.FormatError as e:
-      if suppress_parse_errors:
-        logging.warning("Skipping chunk: parse error: %s", e)
-        return []
-      raise ResolverParsingError(str(e)) from e
-
-    try:
-      processed_extractions = self.extract_ordered_extractions(extraction_data)
-    except ValueError as e:
-      if suppress_parse_errors:
-        logging.warning("Skipping chunk: schema error: %s", e)
-        return []
-      raise ResolverParsingError(str(e)) from e
-
-    logging.debug("Completed the resolver process.")
-
-    return processed_extractions
+    pass
 
   def align(
       self,
@@ -351,40 +324,7 @@ class Resolver(AbstractResolver):
     Yields:
         Iterator on aligned extractions.
     """
-    logging.debug("Starting alignment process for provided chunk text.")
-
-    if not extractions:
-      logging.debug(
-          "No extractions found in the annotated text; exiting alignment"
-          " process."
-      )
-      return
-    else:
-      extractions_group = [extractions]
-
-    aligner = WordAligner()
-    aligned_yaml_extractions = aligner.align_extractions(
-        extractions_group,
-        source_text,
-        token_offset,
-        char_offset or 0,
-        enable_fuzzy_alignment=enable_fuzzy_alignment,
-        fuzzy_alignment_threshold=fuzzy_alignment_threshold,
-        fuzzy_alignment_algorithm=fuzzy_alignment_algorithm,
-        fuzzy_alignment_min_density=fuzzy_alignment_min_density,
-        accept_match_lesser=accept_match_lesser,
-        tokenizer_impl=tokenizer_inst,
-    )
-    logging.debug(
-        "Aligned extractions count: %d",
-        sum(len(group) for group in aligned_yaml_extractions),
-    )
-
-    for extraction in itertools.chain(*aligned_yaml_extractions):
-      logging.debug("Yielding aligned extraction: %s", extraction)
-      yield extraction
-
-    logging.debug("Completed alignment process for the provided source_text.")
+    pass
 
   def string_to_extraction_data(
       self,
@@ -405,21 +345,7 @@ class Resolver(AbstractResolver):
         ResolverParsingError: If the content within the string cannot be parsed.
         ValueError: If the input is invalid or does not contain expected format.
     """
-    if not input_string or not isinstance(input_string, str):
-      logging.error("Input string must be a non-empty string.")
-      raise ValueError("Input string must be a non-empty string.")
-
-    try:
-      constraint = getattr(self, "_constraint", schema.Constraint())
-      strict = getattr(constraint, "strict", False)
-      return self.format_handler.parse_output(input_string, strict=strict)
-
-    except exceptions.FormatError as e:
-      raise ResolverParsingError(str(e)) from e
-
-    except Exception as e:
-      logging.exception("Failed to parse content.")
-      raise ResolverParsingError("Failed to parse content.") from e
+    pass
 
   def extract_ordered_extractions(
       self,
@@ -448,79 +374,7 @@ class Resolver(AbstractResolver):
         ValueError: If an index is not an integer, attributes are not a dict
         or None, or extraction text is not a string, integer, or float.
     """
-    logging.debug("Starting to extract and order extractions from data.")
-
-    if not extraction_data:
-      logging.debug("Received empty extraction data.")
-
-    processed_extractions = []
-    extraction_index = 0
-    index_suffix = self.extraction_index_suffix
-    attributes_suffix = self.format_handler.attribute_suffix
-
-    for group_index, group in enumerate(extraction_data):
-      for extraction_class, extraction_value in group.items():
-        if index_suffix and extraction_class.endswith(index_suffix):
-          if not isinstance(extraction_value, int):
-            logging.debug(
-                "Index must be an integer. Found: %s",
-                type(extraction_value),
-            )
-            raise ValueError("Index must be an integer.")
-          continue
-
-        if attributes_suffix and extraction_class.endswith(attributes_suffix):
-          if not isinstance(extraction_value, (dict, type(None))):
-            logging.debug(
-                "Attributes must be a dict or None. Found: %s",
-                type(extraction_value),
-            )
-            raise ValueError(
-                "Extraction value must be a dict or None for attributes."
-            )
-          continue
-
-        if not isinstance(extraction_value, (str, int, float)):
-          logging.debug(
-              "Extraction text must be a string, integer, or float. Found: %s",
-              type(extraction_value),
-          )
-          raise ValueError(
-              "Extraction text must be a string, integer, or float."
-          )
-
-        if not isinstance(extraction_value, str):
-          extraction_value = str(extraction_value)
-
-        if index_suffix:
-          index_key = extraction_class + index_suffix
-          extraction_index = group.get(index_key, None)
-          if extraction_index is None:
-            logging.debug(
-                "No index value for %s. Skipping extraction.", extraction_class
-            )
-            continue
-        else:
-          extraction_index += 1
-
-        attributes = None
-        if attributes_suffix:
-          attributes_key = extraction_class + attributes_suffix
-          attributes = group.get(attributes_key, None)
-
-        processed_extractions.append(
-            data.Extraction(
-                extraction_class=extraction_class,
-                extraction_text=extraction_value,
-                extraction_index=extraction_index,
-                group_index=group_index,
-                attributes=attributes,
-            )
-        )
-
-    processed_extractions.sort(key=operator.attrgetter("extraction_index"))
-    logging.debug("Completed extraction and ordering of extractions.")
-    return processed_extractions
+    pass
 
 
 class WordAligner:
@@ -545,18 +399,7 @@ class WordAligner:
       extraction_tokens: A nonempty sequence or iterator of extraction tokens in
         order for matching to the source.
     """
-
-    if isinstance(source_tokens, Iterator):
-      source_tokens = list(source_tokens)
-    if isinstance(extraction_tokens, Iterator):
-      extraction_tokens = list(extraction_tokens)
-
-    if not source_tokens or not extraction_tokens:
-      raise ValueError("Source tokens and extraction tokens cannot be empty.")
-
-    self.source_tokens = source_tokens
-    self.extraction_tokens = extraction_tokens
-    self.matcher.set_seqs(a=source_tokens, b=extraction_tokens)
+    pass
 
   def _get_matching_blocks(self) -> Sequence[tuple[int, int, int]]:
     """Utilizes difflib SequenceMatcher and returns matching blocks of tokens.
@@ -568,12 +411,7 @@ class WordAligner:
       be monotonically increasing in j. Final entry is a dummy with value
       (len(S), len(E), 0).
     """
-    if self.source_tokens is None or self.extraction_tokens is None:
-      raise ValueError(
-          "Source tokens and extraction tokens must be set before getting"
-          " matching blocks."
-      )
-    return self.matcher.get_matching_blocks()
+    pass
 
   def _fuzzy_align_extraction(
       self,
@@ -606,100 +444,7 @@ class WordAligner:
     Returns:
       The aligned data.Extraction if successful, None otherwise.
     """
-
-    extraction_tokens = list(
-        _tokenize_with_lowercase(
-            extraction.extraction_text, tokenizer_inst=tokenizer_impl
-        )
-    )
-    # Work with lightly stemmed tokens so pluralisation doesn't block alignment
-    extraction_tokens_norm = [_normalize_token(t) for t in extraction_tokens]
-
-    if not extraction_tokens:
-      return None
-
-    logging.debug(
-        "Fuzzy aligning %r (%d tokens)",
-        extraction.extraction_text,
-        len(extraction_tokens),
-    )
-
-    best_ratio = 0.0
-    best_span: tuple[int, int] | None = None  # (start_idx, window_size)
-
-    len_e = len(extraction_tokens)
-    max_window = len(source_tokens)
-
-    extraction_counts = collections.Counter(extraction_tokens_norm)
-    min_overlap = int(len_e * fuzzy_alignment_threshold)
-
-    matcher = difflib.SequenceMatcher(autojunk=False, b=extraction_tokens_norm)
-
-    for window_size in range(len_e, max_window + 1):
-      if window_size > len(source_tokens):
-        break
-
-      # Initialize for sliding window
-      window_deque = collections.deque(source_tokens[0:window_size])
-      window_counts = collections.Counter(
-          [_normalize_token(t) for t in window_deque]
-      )
-
-      for start_idx in range(len(source_tokens) - window_size + 1):
-        # Optimization: check if enough overlapping tokens exist before expensive
-        # sequence matching. This is an upper bound on the match count.
-        if (extraction_counts & window_counts).total() >= min_overlap:
-          window_tokens_norm = [_normalize_token(t) for t in window_deque]
-          matcher.set_seq1(window_tokens_norm)
-          matches = sum(size for _, _, size in matcher.get_matching_blocks())
-          if len_e > 0:
-            ratio = matches / len_e
-          else:
-            ratio = 0.0
-          if ratio > best_ratio:
-            best_ratio = ratio
-            best_span = (start_idx, window_size)
-
-        # Slide the window to the right
-        if start_idx + window_size < len(source_tokens):
-          # Remove the leftmost token from the count
-          old_token = window_deque.popleft()
-          old_token_norm = _normalize_token(old_token)
-          window_counts[old_token_norm] -= 1
-          if window_counts[old_token_norm] == 0:
-            del window_counts[old_token_norm]
-
-          # Add the new rightmost token to the deque and count
-          new_token = source_tokens[start_idx + window_size]
-          window_deque.append(new_token)
-          new_token_norm = _normalize_token(new_token)
-          window_counts[new_token_norm] += 1
-
-    if best_span and best_ratio >= fuzzy_alignment_threshold:
-      start_idx, window_size = best_span
-
-      try:
-        extraction.token_interval = tokenizer_lib.TokenInterval(
-            start_index=start_idx + token_offset,
-            end_index=start_idx + window_size + token_offset,
-        )
-
-        start_token = tokenized_text.tokens[start_idx]
-        end_token = tokenized_text.tokens[start_idx + window_size - 1]
-        extraction.char_interval = data.CharInterval(
-            start_pos=char_offset + start_token.char_interval.start_pos,
-            end_pos=char_offset + end_token.char_interval.end_pos,
-        )
-
-        extraction.alignment_status = data.AlignmentStatus.MATCH_FUZZY
-        return extraction
-      except IndexError:
-        logging.exception(
-            "Index error while setting intervals during fuzzy alignment."
-        )
-        return None
-
-    return None
+    pass
 
   def _lcs_fuzzy_align_extraction(
       self,
@@ -727,51 +472,7 @@ class WordAligner:
     Returns:
       The aligned extraction on success, None otherwise.
     """
-    extraction_tokens = list(
-        _tokenize_with_lowercase(
-            extraction.extraction_text, tokenizer_inst=tokenizer_impl
-        )
-    )
-    if not extraction_tokens:
-      return None
-
-    extraction_tokens_norm = [_normalize_token(t) for t in extraction_tokens]
-
-    logging.debug(
-        "LCS fuzzy aligning %r (%d tokens)",
-        extraction.extraction_text,
-        len(extraction_tokens),
-    )
-
-    # Try spans by decreasing match count: a sparse max-match span may fail
-    # the density gate while a denser sub-match span still passes coverage.
-    spans = _best_lcs_spans(source_tokens_norm, extraction_tokens_norm)
-    accepted: LcsSpan | None = None
-    for k in sorted(spans.keys(), reverse=True):
-      candidate = spans[k]
-      if _accept_lcs_match(
-          candidate,
-          len(extraction_tokens_norm),
-          threshold=fuzzy_alignment_threshold,
-          min_density=fuzzy_alignment_min_density,
-      ):
-        accepted = candidate
-        break
-    if accepted is None:
-      return None
-
-    extraction.token_interval = tokenizer_lib.TokenInterval(
-        start_index=accepted.start + token_offset,
-        end_index=accepted.end + 1 + token_offset,
-    )
-    start_token = tokenized_text.tokens[accepted.start]
-    end_token = tokenized_text.tokens[accepted.end]
-    extraction.char_interval = data.CharInterval(
-        start_pos=char_offset + start_token.char_interval.start_pos,
-        end_pos=char_offset + end_token.char_interval.end_pos,
-    )
-    extraction.alignment_status = data.AlignmentStatus.MATCH_FUZZY
-    return extraction
+    pass
 
   def align_extractions(
       self,
@@ -823,212 +524,7 @@ class WordAligner:
       A sequence of extractions aligned with the source text, including token
       intervals.
     """
-    if enable_fuzzy_alignment:
-      if fuzzy_alignment_algorithm not in _VALID_FUZZY_ALGORITHMS:
-        raise ValueError(
-            f"Invalid fuzzy_alignment_algorithm {fuzzy_alignment_algorithm!r};"
-            f" expected one of {sorted(_VALID_FUZZY_ALGORITHMS)}."
-        )
-      if not 0.0 <= fuzzy_alignment_threshold <= 1.0:
-        raise ValueError(
-            "fuzzy_alignment_threshold must be in [0, 1]; got"
-            f" {fuzzy_alignment_threshold!r}."
-        )
-      if not 0.0 <= fuzzy_alignment_min_density <= 1.0:
-        raise ValueError(
-            "fuzzy_alignment_min_density must be in [0, 1]; got"
-            f" {fuzzy_alignment_min_density!r}."
-        )
-      if fuzzy_alignment_algorithm == _FUZZY_ALGORITHM_LEGACY:
-        warnings.warn(
-            "fuzzy_alignment_algorithm='legacy' is deprecated and will be"
-            " removed in a future release. Use the default 'lcs' algorithm.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-    logging.debug(
-        "WordAligner: Starting alignment of extractions with the source text."
-        " Extraction groups to align: %s",
-        extraction_groups,
-    )
-    if not extraction_groups:
-      logging.info("No extraction groups provided; returning empty list.")
-      return []
-
-    source_tokens = list(
-        _tokenize_with_lowercase(source_text, tokenizer_inst=tokenizer_impl)
-    )
-
-    delim_len = len(
-        list(_tokenize_with_lowercase(delim, tokenizer_inst=tokenizer_impl))
-    )
-    if delim_len != 1:
-      raise ValueError(f"Delimiter {delim!r} must be a single token.")
-
-    logging.debug("Using delimiter %r for extraction alignment", delim)
-
-    extraction_tokens = list(
-        _tokenize_with_lowercase(
-            f" {delim} ".join(
-                extraction.extraction_text
-                for extraction in itertools.chain(*extraction_groups)
-            ),
-            tokenizer_inst=tokenizer_impl,
-        )
-    )
-
-    self._set_seqs(source_tokens, extraction_tokens)
-
-    index_to_extraction_group = {}
-    extraction_index = 0
-    for group_index, group in enumerate(extraction_groups):
-      logging.debug(
-          "Processing extraction group %d with %d extractions.",
-          group_index,
-          len(group),
-      )
-      for extraction in group:
-        # Validate delimiter doesn't appear in extraction text
-        if delim in extraction.extraction_text:
-          raise ValueError(
-              f"Delimiter {delim!r} appears inside extraction text"
-              f" {extraction.extraction_text!r}. This would corrupt alignment"
-              " mapping."
-          )
-
-        index_to_extraction_group[extraction_index] = (extraction, group_index)
-        extraction_text_tokens = list(
-            _tokenize_with_lowercase(
-                extraction.extraction_text, tokenizer_inst=tokenizer_impl
-            )
-        )
-        extraction_index += len(extraction_text_tokens) + delim_len
-
-    aligned_extraction_groups: list[list[data.Extraction]] = [
-        [] for _ in extraction_groups
-    ]
-    tokenized_text = (
-        tokenizer_impl.tokenize(source_text)
-        if tokenizer_impl
-        else tokenizer_lib.tokenize(source_text)
-    )
-
-    # Track which extractions were aligned in the exact matching phase
-    aligned_extractions = []
-    exact_matches = 0
-    lesser_matches = 0
-
-    # Exact matching phase
-    for i, j, n in self._get_matching_blocks()[:-1]:
-      extraction, _ = index_to_extraction_group.get(j, (None, None))
-      if extraction is None:
-        logging.debug(
-            "No clean start index found for extraction index=%d iterating"
-            " Difflib matching_blocks",
-            j,
-        )
-        continue
-
-      extraction.token_interval = tokenizer_lib.TokenInterval(
-          start_index=i + token_offset,
-          end_index=i + n + token_offset,
-      )
-
-      try:
-        start_token = tokenized_text.tokens[i]
-        end_token = tokenized_text.tokens[i + n - 1]
-        extraction.char_interval = data.CharInterval(
-            start_pos=char_offset + start_token.char_interval.start_pos,
-            end_pos=char_offset + end_token.char_interval.end_pos,
-        )
-      except IndexError as e:
-        raise IndexError(
-            "Failed to align extraction with source text. Extraction token"
-            f" interval {extraction.token_interval} does not match source text"
-            f" tokens {tokenized_text.tokens}."
-        ) from e
-
-      extraction_text_len = len(
-          list(
-              _tokenize_with_lowercase(
-                  extraction.extraction_text, tokenizer_inst=tokenizer_impl
-              )
-          )
-      )
-      if extraction_text_len < n:
-        raise ValueError(
-            "Delimiter prevents blocks greater than extraction length: "
-            f"extraction_text_len={extraction_text_len}, block_size={n}"
-        )
-      if extraction_text_len == n:
-        extraction.alignment_status = data.AlignmentStatus.MATCH_EXACT
-        exact_matches += 1
-        aligned_extractions.append(extraction)
-      else:
-        # Partial match (extraction longer than matched text)
-        if accept_match_lesser:
-          extraction.alignment_status = data.AlignmentStatus.MATCH_LESSER
-          lesser_matches += 1
-          aligned_extractions.append(extraction)
-        else:
-          # Reset intervals when not accepting lesser matches
-          extraction.token_interval = None
-          extraction.char_interval = None
-          extraction.alignment_status = None
-
-    # Collect unaligned extractions
-    unaligned_extractions = []
-    for extraction, _ in index_to_extraction_group.values():
-      if extraction not in aligned_extractions:
-        unaligned_extractions.append(extraction)
-
-    if enable_fuzzy_alignment and unaligned_extractions:
-      logging.debug(
-          "Starting fuzzy alignment (%s) for %d unaligned extractions",
-          fuzzy_alignment_algorithm,
-          len(unaligned_extractions),
-      )
-      src_norm = (
-          [_normalize_token(t) for t in source_tokens]
-          if fuzzy_alignment_algorithm == _FUZZY_ALGORITHM_LCS
-          else None
-      )
-      for extraction in unaligned_extractions:
-        if fuzzy_alignment_algorithm == _FUZZY_ALGORITHM_LCS:
-          aligned_extraction = self._lcs_fuzzy_align_extraction(
-              extraction,
-              src_norm,
-              tokenized_text,
-              token_offset,
-              char_offset,
-              fuzzy_alignment_threshold=fuzzy_alignment_threshold,
-              fuzzy_alignment_min_density=fuzzy_alignment_min_density,
-              tokenizer_impl=tokenizer_impl,
-          )
-        else:
-          aligned_extraction = self._fuzzy_align_extraction(
-              extraction,
-              source_tokens,
-              tokenized_text,
-              token_offset,
-              char_offset,
-              fuzzy_alignment_threshold,
-              tokenizer_impl=tokenizer_impl,
-          )
-        if aligned_extraction:
-          aligned_extractions.append(aligned_extraction)
-          logging.debug(
-              "Fuzzy alignment successful for extraction: %s",
-              extraction.extraction_text,
-          )
-
-    for extraction, group_index in index_to_extraction_group.values():
-      aligned_extraction_groups[group_index].append(extraction)
-
-    logging.debug(
-        "Final aligned extraction groups: %s", aligned_extraction_groups
-    )
-    return aligned_extraction_groups
+    pass
 
 
 def _tokenize_with_lowercase(
@@ -1047,26 +543,13 @@ def _tokenize_with_lowercase(
   Yields:
     Iterator[str]: An iterator over tokenized words.
   """
-  if tokenizer_inst is not None:
-    tokenized_pb2 = tokenizer_inst.tokenize(text)
-  else:
-    tokenized_pb2 = tokenizer_lib.tokenize(text)
-  original_text = tokenized_pb2.text
-  for token in tokenized_pb2.tokens:
-    start = token.char_interval.start_pos
-    end = token.char_interval.end_pos
-    token_str = original_text[start:end]
-    token_str = token_str.lower()
-    yield token_str
+  pass
 
 
 @functools.lru_cache(maxsize=10000)
 def _normalize_token(token: str) -> str:
   """Lowercases and applies light pluralisation stemming."""
-  token = token.lower()
-  if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
-    token = token[:-1]
-  return token
+  pass
 
 
 _NO_MATCH = LcsSpan(matches=0, start=-1, end=-1)
@@ -1094,61 +577,7 @@ def _best_lcs_spans(
     Dict mapping each achievable match count k (1..m) to its tightest
     LcsSpan. Empty dict if no matches found.
   """
-  n = len(source)
-  m = len(extraction)
-  if n == 0 or m == 0:
-    return {}
-
-  # Rolling rows: prev_row[j][k] holds span_start[i-1][j][k],
-  # curr_row[j][k] holds span_start[i][j][k]. k=0 is trivially
-  # achievable: at i, source[i..i) is empty, so s=i gives 0 matches.
-  prev_row = [[-1] * (m + 1) for _ in range(m + 1)]
-  curr_row = [[-1] * (m + 1) for _ in range(m + 1)]
-  for j in range(m + 1):
-    prev_row[j][0] = 0  # i=0 base: k=0 achievable with s=0
-
-  # best_per_k[k] = tightest span seen so far with exactly k matches.
-  best_per_k: dict[int, LcsSpan] = {}
-
-  for i in range(1, n + 1):
-    src_tok = source[i - 1]
-    # Initialize column j=0 of curr_row: k=0 achievable with s=i, k>0 not.
-    curr_row[0][0] = i
-    for k in range(1, m + 1):
-      curr_row[0][k] = -1
-
-    for j in range(1, m + 1):
-      curr_row[j][0] = i
-      matches_here = src_tok == extraction[j - 1]
-      for k in range(1, m + 1):
-        skip_source = prev_row[j][k]
-        skip_extraction = curr_row[j - 1][k]
-        best = skip_source if skip_source > skip_extraction else skip_extraction
-        if matches_here:
-          if k == 1:
-            match_cand = i - 1
-          else:
-            match_cand = prev_row[j - 1][k - 1]
-          best = max(best, match_cand)
-        curr_row[j][k] = best
-
-    end = i - 1
-    for k in range(1, m + 1):
-      s = curr_row[m][k]
-      if s < 0:
-        continue
-      existing = best_per_k.get(k)
-      if existing is None:
-        best_per_k[k] = LcsSpan(matches=k, start=s, end=end)
-        continue
-      new_len = end - s + 1
-      cur_len = existing.span_len
-      if new_len < cur_len or (new_len == cur_len and s < existing.start):
-        best_per_k[k] = LcsSpan(matches=k, start=s, end=end)
-
-    prev_row, curr_row = curr_row, prev_row
-
-  return best_per_k
+  pass
 
 
 def _best_lcs_span(
@@ -1156,10 +585,7 @@ def _best_lcs_span(
     extraction: Sequence[str],
 ) -> LcsSpan:
   """Returns the max-match LCS span. Wrapper over _best_lcs_spans."""
-  spans = _best_lcs_spans(source, extraction)
-  if not spans:
-    return _NO_MATCH
-  return spans[max(spans.keys())]
+  pass
 
 
 def _accept_lcs_match(
@@ -1183,10 +609,4 @@ def _accept_lcs_match(
     threshold: Minimum fraction of the extraction that must match.
     min_density: Minimum ratio of matched tokens to span length.
   """
-  if span.matches == 0 or extraction_len == 0:
-    return False
-  needed = math.ceil(extraction_len * threshold)
-  if span.span_len <= 0:
-    return False
-  density = span.matches / span.span_len
-  return span.matches >= needed and density >= min_density
+  pass

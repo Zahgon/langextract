@@ -74,16 +74,7 @@ class ValidationIssue:
 
   def short_msg(self) -> str:
     """Returns a concise message describing the issue."""
-    ex_id = f" id={self.example_id}" if self.example_id else ""
-    span = ""
-    if self.char_interval:
-      span = f" char_span={self.char_interval}"
-    return (
-        f"[example#{self.example_index}{ex_id}] "
-        f"class='{self.extraction_class}' "
-        f"status={self.alignment_status} "
-        f"text='{self.extraction_text_preview}'{span}"
-    )
+    pass
 
 
 @dataclasses.dataclass
@@ -95,12 +86,12 @@ class ValidationReport:
   @property
   def has_failed(self) -> bool:
     """Returns True if any extraction failed to align."""
-    return any(i.issue_kind is IssueKind.FAILED for i in self.issues)
+    pass
 
   @property
   def has_non_exact(self) -> bool:
     """Returns True if any extraction has non-exact alignment."""
-    return any(i.issue_kind is IssueKind.NON_EXACT for i in self.issues)
+    pass
 
 
 class PromptAlignmentError(RuntimeError):
@@ -121,8 +112,7 @@ class AlignmentPolicy:
 
 def _preview(s: str, n: int = 120) -> str:
   """Creates a preview of text for logging, collapsing whitespace."""
-  s = " ".join(s.split())  # Collapse whitespace for logs
-  return s if len(s) <= n else s[: n - 1] + "…"
+  pass
 
 
 def validate_prompt_alignment(
@@ -143,78 +133,7 @@ def validate_prompt_alignment(
   Returns:
     ValidationReport containing any alignment issues found.
   """
-  if not examples:
-    return ValidationReport(issues=[])
-
-  aligner = aligner or resolver.WordAligner()
-  policy = policy or AlignmentPolicy()
-
-  issues: list[ValidationIssue] = []
-
-  for idx, ex in enumerate(examples):
-    # Defensive copy so validation never mutates user examples.
-    copied_extractions = [[copy.deepcopy(e) for e in ex.extractions]]
-    aligned_groups = aligner.align_extractions(
-        extraction_groups=copied_extractions,
-        source_text=ex.text,
-        token_offset=0,
-        char_offset=0,
-        enable_fuzzy_alignment=policy.enable_fuzzy_alignment,
-        fuzzy_alignment_threshold=policy.fuzzy_alignment_threshold,
-        fuzzy_alignment_algorithm=policy.fuzzy_alignment_algorithm,
-        fuzzy_alignment_min_density=policy.fuzzy_alignment_min_density,
-        accept_match_lesser=policy.accept_match_lesser,
-        tokenizer_impl=tokenizer,
-    )
-
-    for aligned in aligned_groups[0]:
-      status = getattr(aligned, "alignment_status", None)
-      char_interval = getattr(aligned, "char_interval", None)
-      token_interval = getattr(aligned, "token_interval", None)
-      klass = getattr(aligned, "extraction_class", "<unknown>")
-      text = getattr(aligned, "extraction_text", "")
-
-      if status is None:
-        issues.append(
-            ValidationIssue(
-                example_index=idx,
-                example_id=getattr(ex, "example_id", None),
-                extraction_class=klass,
-                extraction_text_preview=_preview(text),
-                alignment_status=None,
-                issue_kind=IssueKind.FAILED,
-                char_interval=None,
-                token_interval=None,
-            )
-        )
-      elif status in (
-          data.AlignmentStatus.MATCH_FUZZY,
-          data.AlignmentStatus.MATCH_LESSER,
-      ):
-        char_interval_tuple = None
-        token_interval_tuple = None
-        if char_interval:
-          char_interval_tuple = (char_interval.start_pos, char_interval.end_pos)
-        if token_interval:
-          token_interval_tuple = (
-              token_interval.start_index,
-              token_interval.end_index,
-          )
-
-        issues.append(
-            ValidationIssue(
-                example_index=idx,
-                example_id=getattr(ex, "example_id", None),
-                extraction_class=klass,
-                extraction_text_preview=_preview(text),
-                alignment_status=status,
-                issue_kind=IssueKind.NON_EXACT,
-                char_interval=char_interval_tuple,
-                token_interval=token_interval_tuple,
-            )
-        )
-
-  return ValidationReport(issues=issues)
+  pass
 
 
 def handle_alignment_report(
@@ -233,34 +152,4 @@ def handle_alignment_report(
   Raises:
     PromptAlignmentError: If validation fails in ERROR mode.
   """
-  if level is PromptValidationLevel.OFF:
-    return
-
-  for issue in report.issues:
-    if issue.issue_kind is IssueKind.NON_EXACT:
-      logging.warning(
-          "Prompt alignment: non-exact match: %s", issue.short_msg()
-      )
-    else:
-      logging.warning(
-          "Prompt alignment: FAILED to align: %s", issue.short_msg()
-      )
-
-  if level is PromptValidationLevel.ERROR:
-    failed = [i for i in report.issues if i.issue_kind is IssueKind.FAILED]
-    non_exact = [
-        i for i in report.issues if i.issue_kind is IssueKind.NON_EXACT
-    ]
-
-    if failed:
-      sample = failed[0].short_msg()
-      raise PromptAlignmentError(
-          f"Prompt alignment validation failed: {len(failed)} extraction(s) "
-          f"could not be aligned (e.g., {sample})"
-      )
-    if strict_non_exact and non_exact:
-      sample = non_exact[0].short_msg()
-      raise PromptAlignmentError(
-          "Prompt alignment validation failed under strict mode: "
-          f"{len(non_exact)} non-exact match(es) found (e.g., {sample})"
-      )
+  pass

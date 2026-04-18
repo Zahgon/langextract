@@ -119,11 +119,11 @@ class Extraction:
 
   @property
   def token_interval(self) -> tokenizer.TokenInterval | None:
-    return self._token_interval
+    pass
 
   @token_interval.setter
   def token_interval(self, value: tokenizer.TokenInterval | None) -> None:
-    self._token_interval = value
+    pass
 
 
 @dataclasses.dataclass
@@ -161,24 +161,20 @@ class Document:
   @property
   def document_id(self) -> str:
     """Returns the document ID, generating a unique one if not set."""
-    if self._document_id is None:
-      self._document_id = f"doc_{uuid.uuid4().hex[:8]}"
-    return self._document_id
+    pass
 
   @document_id.setter
   def document_id(self, value: str | None) -> None:
     """Sets the document ID."""
-    self._document_id = value
+    pass
 
   @property
   def tokenized_text(self) -> tokenizer.TokenizedText:
-    if self._tokenized_text is None:
-      self._tokenized_text = tokenizer.tokenize(self.text)
-    return self._tokenized_text
+    pass
 
   @tokenized_text.setter
   def tokenized_text(self, value: tokenizer.TokenizedText) -> None:
-    self._tokenized_text = value
+    pass
 
 
 @dataclasses.dataclass
@@ -216,24 +212,20 @@ class AnnotatedDocument:
   @property
   def document_id(self) -> str:
     """Returns the document ID, generating a unique one if not set."""
-    if self._document_id is None:
-      self._document_id = f"doc_{uuid.uuid4().hex[:8]}"
-    return self._document_id
+    pass
 
   @document_id.setter
   def document_id(self, value: str | None) -> None:
     """Sets the document ID."""
-    self._document_id = value
+    pass
 
   @property
   def tokenized_text(self) -> tokenizer.TokenizedText | None:
-    if self._tokenized_text is None and self.text is not None:
-      self._tokenized_text = tokenizer.tokenize(self.text)
-    return self._tokenized_text
+    pass
 
   @tokenized_text.setter
   def tokenized_text(self, value: tokenizer.TokenizedText) -> None:
-    self._tokenized_text = value
+    pass
 
 
 @dataclasses.dataclass

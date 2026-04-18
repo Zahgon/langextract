@@ -62,42 +62,7 @@ def _kwargs_with_environment_defaults(
   Returns:
     Updated kwargs with environment defaults.
   """
-  resolved = dict(kwargs)
-
-  if "api_key" not in resolved and not resolved.get("vertexai", False):
-    model_lower = model_id.lower()
-    env_vars_by_provider = {
-        "gemini": ("GEMINI_API_KEY", "LANGEXTRACT_API_KEY"),
-        "gpt": ("OPENAI_API_KEY", "LANGEXTRACT_API_KEY"),
-    }
-
-    for provider_prefix, env_vars in env_vars_by_provider.items():
-      if provider_prefix in model_lower:
-        found_keys = []
-        for env_var in env_vars:
-          key_val = os.getenv(env_var)
-          if key_val:
-            found_keys.append((env_var, key_val))
-
-        if found_keys:
-          resolved["api_key"] = found_keys[0][1]
-
-          if len(found_keys) > 1:
-            keys_list = ", ".join(k[0] for k in found_keys)
-            warnings.warn(
-                f"Multiple API keys detected in environment: {keys_list}. "
-                f"Using {found_keys[0][0]} and ignoring others.",
-                UserWarning,
-                stacklevel=3,
-            )
-        break
-
-  if "ollama" in model_id.lower() and "base_url" not in resolved:
-    resolved["base_url"] = os.getenv(
-        "OLLAMA_BASE_URL", "http://localhost:11434"
-    )
-
-  return resolved
+  pass
 
 
 def create_model(
@@ -125,53 +90,7 @@ def create_model(
     ValueError: If no provider is registered for the model_id.
     InferenceConfigError: If provider instantiation fails.
   """
-  if use_schema_constraints or fence_output is not None:
-    model = _create_model_with_schema(
-        config=config,
-        examples=examples,
-        use_schema_constraints=use_schema_constraints,
-        fence_output=fence_output,
-    )
-    if return_fence_output:
-      return model, model.requires_fence_output
-    return model
-
-  if not config.model_id and not config.provider:
-    raise ValueError("Either model_id or provider must be specified")
-
-  providers.load_builtins_once()
-  providers.load_plugins_once()
-
-  try:
-    if config.provider:
-      provider_class = router.resolve_provider(config.provider)
-    else:
-      provider_class = router.resolve(config.model_id)
-  except (ModuleNotFoundError, ImportError) as e:
-    raise exceptions.InferenceConfigError(
-        "Failed to load provider. "
-        "This may be due to missing dependencies. "
-        f"Check that all required packages are installed. Error: {e}"
-    ) from e
-
-  model_id = config.model_id
-
-  kwargs = _kwargs_with_environment_defaults(
-      model_id or config.provider or "", config.provider_kwargs
-  )
-
-  if model_id:
-    kwargs["model_id"] = model_id
-
-  try:
-    model = provider_class(**kwargs)
-    if return_fence_output:
-      return model, model.requires_fence_output
-    return model
-  except (ValueError, TypeError) as e:
-    raise exceptions.InferenceConfigError(
-        f"Failed to create provider {provider_class.__name__}: {e}"
-    ) from e
+  pass
 
 
 def create_model_from_id(
@@ -189,10 +108,7 @@ def create_model_from_id(
   Returns:
     An instantiated language model provider.
   """
-  config = ModelConfig(
-      model_id=model_id, provider=provider, provider_kwargs=provider_kwargs
-  )
-  return create_model(config)
+  pass
 
 
 def _create_model_with_schema(
@@ -217,48 +133,4 @@ def _create_model_with_schema(
   Returns:
     A model instance with fence_output configured appropriately.
   """
-
-  # Must run before resolution regardless of config path.
-  providers.load_builtins_once()
-  providers.load_plugins_once()
-
-  if config.provider:
-    provider_class = router.resolve_provider(config.provider)
-  else:
-    provider_class = router.resolve(config.model_id)
-
-  schema_instance = None
-  if use_schema_constraints and examples:
-    schema_class = provider_class.get_schema_class()
-    if schema_class is not None:
-      schema_instance = schema_class.from_examples(examples)
-
-  if schema_instance:
-    kwargs = schema_instance.to_provider_config()
-    kwargs.update(config.provider_kwargs)
-  else:
-    kwargs = dict(config.provider_kwargs)
-
-  if schema_instance:
-    schema_instance.sync_with_provider_kwargs(kwargs)
-
-  # Add environment defaults
-  model_id = config.model_id
-  kwargs = _kwargs_with_environment_defaults(
-      model_id or config.provider or "", kwargs
-  )
-
-  if model_id:
-    kwargs["model_id"] = model_id
-
-  try:
-    model = provider_class(**kwargs)
-  except (ValueError, TypeError) as e:
-    raise exceptions.InferenceConfigError(
-        f"Failed to create provider {provider_class.__name__}: {e}"
-    ) from e
-
-  model.apply_schema(schema_instance)
-  model.set_fence_output(fence_output)
-
-  return model
+  pass

@@ -65,20 +65,7 @@ def read_prompt_template_structured_from_file(
   Raises:
     ParseError: If the file cannot be parsed successfully.
   """
-  adapter = pydantic.TypeAdapter(PromptTemplateStructured)
-  try:
-    with pathlib.Path(prompt_path).open("rt") as f:
-      data_dict = {}
-      prompt_content = f.read()
-      if format_type == data.FormatType.YAML:
-        data_dict = yaml.safe_load(prompt_content)
-      elif format_type == data.FormatType.JSON:
-        data_dict = json.loads(prompt_content)
-      return adapter.validate_python(data_dict)
-  except Exception as e:
-    raise ParseError(
-        f"Failed to parse prompt template from file: {prompt_path}"
-    ) from e
+  pass
 
 
 @dataclasses.dataclass
@@ -104,13 +91,7 @@ class QAPromptGenerator:
     Returns:
       A string representation of the example, including the question and answer.
     """
-    question = example.text
-    answer = self.format_handler.format_extraction_example(example.extractions)
-
-    return "\n".join([
-        f"{self.question_prefix}{question}",
-        f"{self.answer_prefix}{answer}\n",
-    ])
+    pass
 
   def render(self, question: str, additional_context: str | None = None) -> str:
     """Generate a text representation of the prompt.
@@ -169,11 +150,7 @@ class PromptBuilder:
     Returns:
       The rendered prompt string ready for the language model.
     """
-    del document_id  # Unused in base class.
-    return self._generator.render(
-        question=chunk_text,
-        additional_context=additional_context,
-    )
+    pass
 
 
 class ContextAwarePromptBuilder(PromptBuilder):
@@ -209,7 +186,7 @@ class ContextAwarePromptBuilder(PromptBuilder):
   @property
   def context_window_chars(self) -> int | None:
     """Number of trailing characters from previous chunk to include."""
-    return self._context_window_chars
+    pass
 
   @override
   def build_prompt(
@@ -229,15 +206,7 @@ class ContextAwarePromptBuilder(PromptBuilder):
     Returns:
       The rendered prompt string ready for the language model.
     """
-    effective_context = self._build_effective_context(
-        document_id, additional_context
-    )
-    prompt = self._generator.render(
-        question=chunk_text,
-        additional_context=effective_context,
-    )
-    self._update_state(document_id, chunk_text)
-    return prompt
+    pass
 
   def _build_effective_context(
       self,
@@ -253,17 +222,7 @@ class ContextAwarePromptBuilder(PromptBuilder):
     Returns:
       Combined context string, or None if no context is available.
     """
-    context_parts: list[str] = []
-
-    if self._context_window_chars and document_id in self._prev_chunk_by_doc_id:
-      prev_text = self._prev_chunk_by_doc_id[document_id]
-      window = prev_text[-self._context_window_chars :]
-      context_parts.append(f"{self._CONTEXT_PREFIX}{window}")
-
-    if additional_context:
-      context_parts.append(additional_context)
-
-    return "\n\n".join(context_parts) if context_parts else None
+    pass
 
   def _update_state(self, document_id: str, chunk_text: str) -> None:
     """Stores current chunk as context for the next chunk in this document.
@@ -272,5 +231,4 @@ class ContextAwarePromptBuilder(PromptBuilder):
       document_id: Identifier for the source document.
       chunk_text: The current chunk text to store.
     """
-    if self._context_window_chars:
-      self._prev_chunk_by_doc_id[document_id] = chunk_text
+    pass

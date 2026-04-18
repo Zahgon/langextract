@@ -198,33 +198,7 @@ class RegexTokenizer(Tokenizer):
     Returns:
       A TokenizedText object containing all extracted tokens.
     """
-    tokenized = TokenizedText(text=text)
-    previous_end = 0
-    for token_index, match in enumerate(_TOKEN_PATTERN.finditer(text)):
-      start_pos, end_pos = match.span()
-      matched_text = match.group()
-      token = Token(
-          index=token_index,
-          char_interval=CharInterval(start_pos=start_pos, end_pos=end_pos),
-          token_type=TokenType.WORD,
-          first_token_after_newline=False,
-      )
-      if token_index > 0:
-        # Optimization: Check gap without slicing.
-        has_newline = text.find("\n", previous_end, start_pos) != -1
-        if not has_newline:
-          has_newline = text.find("\r", previous_end, start_pos) != -1
-        if has_newline:
-          token.first_token_after_newline = True
-      if regex.fullmatch(_DIGITS_PATTERN, matched_text):
-        token.token_type = TokenType.NUMBER
-      elif _WORD_PATTERN.fullmatch(matched_text):
-        token.token_type = TokenType.WORD
-      else:
-        token.token_type = TokenType.PUNCTUATION
-      tokenized.tokens.append(token)
-      previous_end = end_pos
-    return tokenized
+    pass
 
 
 # Default tokenizer instance for backward compatibility
@@ -243,7 +217,7 @@ def tokenize(
   Returns:
     A TokenizedText object.
   """
-  return tokenizer.tokenize(text)
+  pass
 
 
 _CJK_PATTERN = regex.compile(
@@ -272,23 +246,11 @@ _LATIN_SCRIPT = "Latin"
 # Optimization: Direct mapping for common scripts avoids regex overhead.
 def _get_script_fast(char: str) -> str | Sentinel:
   # Fast path for ASCII: Avoids regex and unicodedata lookups.
-  if ord(char) < 128:
-    return _LATIN_SCRIPT
-
-  # Fallback to the robust regex method
-  return _get_common_script_cached(char)
+  pass
 
 
 def _classify_grapheme(g: str) -> TokenType:
-  if not g:
-    return TokenType.PUNCTUATION
-  c = g[0]
-  cat = unicodedata.category(c)
-  if cat.startswith("L"):
-    return TokenType.WORD
-  if cat.startswith("N"):
-    return TokenType.NUMBER
-  return TokenType.PUNCTUATION
+  pass
 
 
 _COMMON_SCRIPTS = [
@@ -312,10 +274,7 @@ _GRAPHEME_CLUSTER_PATTERN = regex.compile(r"\X")
 @functools.lru_cache(maxsize=4096)
 def _get_common_script_cached(c: str) -> str | Sentinel:
   """Determines script using regex, cached for performance."""
-  match = _COMMON_SCRIPTS_PATTERN.match(c)
-  if match:
-    return match.lastgroup
-  return _UNKNOWN_SCRIPT
+  pass
 
 
 class UnicodeTokenizer(Tokenizer):
@@ -342,104 +301,7 @@ class UnicodeTokenizer(Tokenizer):
     Returns:
       A TokenizedText object.
     """
-    tokens: list[Token] = []
-
-    current_start = 0
-    current_type = None
-    current_script = None
-    previous_end = 0
-
-    for match in regex.finditer(r"\X", text):
-      grapheme = match.group()
-      start, _ = match.span()
-
-      # 1. Handle Whitespace
-      if grapheme.isspace():
-        if current_type is not None:
-          self._emit_token(
-              tokens, text, current_start, start, current_type, previous_end
-          )
-          previous_end = start
-          current_type = None
-          current_script = None
-        # Keep `previous_end` to detect newlines within the whitespace gap.
-        continue
-
-      g_type = _classify_grapheme(grapheme)
-
-      # 2. Determine if we should merge with the current token
-      should_merge = False
-      if current_type is not None:
-        if current_type == g_type:
-          if current_type == TokenType.WORD:
-            # Script Check
-            first_char = grapheme[0]
-
-            # Fast path: Explicit NO_GROUP (CJK/Thai) never merges.
-            if current_script is _NO_GROUP_SCRIPT:
-              should_merge = False
-
-            # CJK and Non-Spaced scripts require fragmentation.
-            elif _CJK_PATTERN.match(first_char) or _NON_SPACED_PATTERN.match(
-                first_char
-            ):
-              should_merge = False
-
-            else:
-              g_script = _get_script_fast(first_char)
-              # Safety: Do not merge distinct unknown scripts.
-              if (
-                  current_script == g_script
-                  and current_script is not _UNKNOWN_SCRIPT
-              ):
-                should_merge = True
-
-          elif current_type == TokenType.NUMBER:
-            should_merge = True
-
-          elif current_type == TokenType.PUNCTUATION:
-            # Heuristic: Merge punctuation only if identical (e.g. "!!").
-            last_grapheme = text[current_start:start]
-            if last_grapheme == grapheme:
-              should_merge = True
-            elif len(last_grapheme) >= len(grapheme) and last_grapheme.endswith(
-                grapheme
-            ):
-              should_merge = True
-
-      # 3. State Transition
-      if should_merge:
-        # Extend current token
-        pass
-      else:
-        # Flush previous token if exists
-        if current_type is not None:
-          self._emit_token(
-              tokens, text, current_start, start, current_type, previous_end
-          )
-          previous_end = start
-
-        # Start new token
-        current_start = start
-        current_type = g_type
-
-        # Determine script for the new token
-        if current_type == TokenType.WORD:
-          c = grapheme[0]
-          if _CJK_PATTERN.match(c) or _NON_SPACED_PATTERN.match(c):
-            current_script = _NO_GROUP_SCRIPT
-          else:
-            current_script = _get_script_fast(c)
-        else:
-          current_script = None
-
-    # 4. Flush final token
-    if current_type is not None:
-      self._emit_token(
-          tokens, text, current_start, len(text), current_type, previous_end
-      )
-
-    return TokenizedText(text=text, tokens=tokens)
+    pass
 
   def _emit_token(
       self,
@@ -451,20 +313,7 @@ class UnicodeTokenizer(Tokenizer):
       previous_end: int,
   ):
     """Helper to create and append a token."""
-    token = Token(
-        index=len(tokens),
-        char_interval=CharInterval(start_pos=start, end_pos=end),
-        token_type=token_type,
-        first_token_after_newline=False,
-    )
-
-    # Check for newlines in the gap between the previous token and this one
-    if start > previous_end:
-      gap = text[previous_end:start]
-      if "\n" in gap or "\r" in gap:
-        token.first_token_after_newline = True
-
-    tokens.append(token)
+    pass
 
 
 def tokens_text(
@@ -485,26 +334,7 @@ def tokens_text(
   Raises:
     InvalidTokenIntervalError: If the token_interval is invalid or out of range.
   """
-  if token_interval.start_index == token_interval.end_index:
-    return ""
-
-  if (
-      token_interval.start_index < 0
-      or token_interval.end_index > len(tokenized_text.tokens)
-      or token_interval.start_index > token_interval.end_index
-  ):
-
-    raise InvalidTokenIntervalError(
-        f"Invalid token interval. start_index={token_interval.start_index}, "
-        f"end_index={token_interval.end_index}, "
-        f"total_tokens={len(tokenized_text.tokens)}."
-    )
-
-  start_token = tokenized_text.tokens[token_interval.start_index]
-  end_token = tokenized_text.tokens[token_interval.end_index - 1]
-  return tokenized_text.text[
-      start_token.char_interval.start_pos : end_token.char_interval.end_pos
-  ]
+  pass
 
 
 def _is_end_of_sentence_token(
@@ -528,22 +358,7 @@ def _is_end_of_sentence_token(
   Returns:
     True if the token at `current_idx` ends a sentence, otherwise False.
   """
-  current_token_text = text[
-      tokens[current_idx]
-      .char_interval.start_pos : tokens[current_idx]
-      .char_interval.end_pos
-  ]
-  if _END_OF_SENTENCE_PATTERN.search(current_token_text):
-    if current_idx > 0:
-      prev_token_text = text[
-          tokens[current_idx - 1]
-          .char_interval.start_pos : tokens[current_idx - 1]
-          .char_interval.end_pos
-      ]
-      if f"{prev_token_text}{current_token_text}" in known_abbreviations:
-        return False
-    return True
-  return False
+  pass
 
 
 def _is_sentence_break_after_newline(
@@ -562,19 +377,7 @@ def _is_sentence_break_after_newline(
     True if a newline is found between current_idx and current_idx+1, and
     the next token (if any) begins with an uppercase character.
   """
-  if current_idx + 1 >= len(tokens):
-    return False
-
-  next_token = tokens[current_idx + 1]
-
-  if not next_token.first_token_after_newline:
-    return False
-
-  next_token_text = text[
-      next_token.char_interval.start_pos : next_token.char_interval.end_pos
-  ]
-  # Assume break unless lowercase (covers numbers/quotes).
-  return bool(next_token_text) and not next_token_text[0].islower()
+  pass
 
 
 def find_sentence_range(
@@ -611,37 +414,4 @@ def find_sentence_range(
   Raises:
     SentenceRangeError: If `start_token_index` is out of range.
   """
-  if not tokens:
-    return TokenInterval(0, 0)
-
-  if start_token_index < 0 or start_token_index >= len(tokens):
-    raise SentenceRangeError(
-        f"start_token_index={start_token_index} out of range. "
-        f"Total tokens: {len(tokens)}."
-    )
-
-  i = start_token_index
-  while i < len(tokens):
-    if tokens[i].token_type == TokenType.PUNCTUATION:
-      if _is_end_of_sentence_token(text, tokens, i, known_abbreviations):
-        end_index = i + 1
-        # Consume any trailing closing punctuation (e.g. quotes, parens)
-        while end_index < len(tokens):
-          next_token_text = text[
-              tokens[end_index]
-              .char_interval.start_pos : tokens[end_index]
-              .char_interval.end_pos
-          ]
-          if (
-              tokens[end_index].token_type == TokenType.PUNCTUATION
-              and next_token_text in _CLOSING_PUNCTUATION
-          ):
-            end_index += 1
-          else:
-            break
-        return TokenInterval(start_index=start_token_index, end_index=end_index)
-    if _is_sentence_break_after_newline(text, tokens, i):
-      return TokenInterval(start_index=start_token_index, end_index=i + 1)
-    i += 1
-
-  return TokenInterval(start_index=start_token_index, end_index=len(tokens))
+  pass

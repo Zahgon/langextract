@@ -38,20 +38,7 @@ def enum_asdict_factory(items: Iterable[tuple[str, Any]]) -> dict[str, Any]:
     A mapping of field names to their values, with special handling for
     dataclasses, enums, and numeric types.
   """
-  result: dict[str, Any] = {}
-  for key, value in items:
-    # Skip internal fields.
-    if key.startswith("_"):
-      continue
-    if dataclasses.is_dataclass(value):
-      result[key] = dataclasses.asdict(value, dict_factory=enum_asdict_factory)
-    elif isinstance(value, enum.Enum):
-      result[key] = value.value
-    elif isinstance(value, numbers.Integral) and not isinstance(value, bool):
-      result[key] = int(value)
-    else:
-      result[key] = value
-  return result
+  pass
 
 
 def annotated_document_to_dict(
@@ -71,15 +58,7 @@ def annotated_document_to_dict(
   Returns:
     A Python dict representing the AnnotatedDocument.
   """
-
-  if not adoc:
-    return {}
-
-  result = dataclasses.asdict(adoc, dict_factory=enum_asdict_factory)
-
-  result["document_id"] = adoc.document_id
-
-  return result
+  pass
 
 
 def dict_to_annotated_document(
@@ -93,32 +72,4 @@ def dict_to_annotated_document(
   Returns:
     An AnnotatedDocument object.
   """
-  if not adoc_dic:
-    return data.AnnotatedDocument()
-
-  for extractions in adoc_dic.get("extractions", []):
-    token_int = extractions.get("token_interval")
-    if token_int:
-      extractions["token_interval"] = tokenizer.TokenInterval(**token_int)
-    else:
-      extractions["token_interval"] = None
-
-    char_int = extractions.get("char_interval")
-    if char_int:
-      extractions["char_interval"] = data.CharInterval(**char_int)
-    else:
-      extractions["char_interval"] = None
-
-    status_str = extractions.get("alignment_status")
-    if status_str:
-      extractions["alignment_status"] = data.AlignmentStatus(status_str)
-    else:
-      extractions["alignment_status"] = None
-
-  return data.AnnotatedDocument(
-      document_id=adoc_dic.get("document_id"),
-      text=adoc_dic.get("text"),
-      extractions=[
-          data.Extraction(**ent) for ent in adoc_dic.get("extractions", [])
-      ],
-  )
+  pass

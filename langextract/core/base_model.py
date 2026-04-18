@@ -51,7 +51,7 @@ class BaseLanguageModel(abc.ABC):
   @classmethod
   def get_schema_class(cls) -> type[Any] | None:
     """Return the schema class this provider supports."""
-    return None
+    pass
 
   def apply_schema(self, schema_instance: schema.BaseSchema | None) -> None:
     """Apply a schema instance to this provider.
@@ -62,7 +62,7 @@ class BaseLanguageModel(abc.ABC):
     Args:
       schema_instance: The schema instance to apply, or None to clear.
     """
-    self._schema = schema_instance
+    pass
 
   @property
   def schema(self) -> schema.BaseSchema | None:
@@ -79,9 +79,7 @@ class BaseLanguageModel(abc.ABC):
     Args:
       fence_output: True to force fences, False to disable, None for auto.
     """
-    if not hasattr(self, '_fence_output_override'):
-      self._fence_output_override = None
-    self._fence_output_override = fence_output
+    pass
 
   @property
   def requires_fence_output(self) -> bool:
@@ -90,16 +88,7 @@ class BaseLanguageModel(abc.ABC):
     Uses explicit override if set, otherwise computes from schema.
     Returns True if no schema or schema doesn't require raw output.
     """
-    if (
-        hasattr(self, '_fence_output_override')
-        and self._fence_output_override is not None
-    ):
-      return self._fence_output_override
-
-    schema_obj = self.schema
-    if schema_obj is None:
-      return True
-    return not schema_obj.requires_raw_output
+    pass
 
   def merge_kwargs(
       self, runtime_kwargs: Mapping[str, Any] | None = None
@@ -114,9 +103,7 @@ class BaseLanguageModel(abc.ABC):
     Returns:
       Merged kwargs dictionary.
     """
-    base = getattr(self, '_extra_kwargs', {}) or {}
-    incoming = dict(runtime_kwargs or {})
-    return {**base, **incoming}
+    pass
 
   @abc.abstractmethod
   def infer(
@@ -148,10 +135,7 @@ class BaseLanguageModel(abc.ABC):
     Returns:
       List of lists of ScoredOutput objects.
     """
-    results = []
-    for output in self.infer(prompts):
-      results.append(list(output))
-    return results
+    pass
 
   def parse_output(self, output: str) -> Any:
     """Parses model output as JSON or YAML.
@@ -168,15 +152,4 @@ class BaseLanguageModel(abc.ABC):
     Raises:
       ValueError: If output cannot be parsed as JSON or YAML.
     """
-    # Check if we have a format_type attribute (providers should set this)
-    format_type = getattr(self, 'format_type', types.FormatType.JSON)
-
-    try:
-      if format_type == types.FormatType.JSON:
-        return json.loads(output)
-      else:
-        return yaml.safe_load(output)
-    except Exception as e:
-      raise ValueError(
-          f'Failed to parse output as {format_type.name}: {str(e)}'
-      ) from e
+    pass

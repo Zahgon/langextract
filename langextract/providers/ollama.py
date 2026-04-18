@@ -156,7 +156,7 @@ class OllamaLanguageModel(base_model.BaseLanguageModel):
     Returns:
       The FormatModeSchema class that enables JSON mode (non-strict).
     """
-    return schema.FormatModeSchema
+    pass
 
   def __repr__(self) -> str:
     """Return string representation with redacted API key."""
@@ -256,24 +256,7 @@ class OllamaLanguageModel(base_model.BaseLanguageModel):
     Yields:
       Lists of ScoredOutputs.
     """
-    combined_kwargs = self.merge_kwargs(kwargs)
-
-    for prompt in batch_prompts:
-      try:
-        response = self._ollama_query(
-            prompt=prompt,
-            model=self._model,
-            structured_output_format='json'
-            if self.format_type == core_types.FormatType.JSON
-            else 'yaml',
-            model_url=self._model_url,
-            **combined_kwargs,
-        )
-        yield [core_types.ScoredOutput(score=1.0, output=response['response'])]
-      except Exception as e:
-        raise exceptions.InferenceRuntimeError(
-            f'Ollama API error: {str(e)}', original=e
-        ) from e
+    pass
 
   def _ollama_query(
       self,
@@ -340,116 +323,4 @@ class OllamaLanguageModel(base_model.BaseLanguageModel):
       InferenceRuntimeError: For any other HTTP errors, timeouts, or request
         exceptions.
     """
-    model = model or self._model
-    model_url = model_url or self._model_url
-    if structured_output_format is None and self.format_type is not None:
-      structured_output_format = (
-          'json' if self.format_type == core_types.FormatType.JSON else 'yaml'
-      )
-
-    options: dict[str, Any] = {}
-    keep_alive_value = (
-        keep_alive if keep_alive is not None else _DEFAULT_KEEP_ALIVE
-    )
-    options['keep_alive'] = keep_alive_value
-
-    if seed is not None:
-      options['seed'] = seed
-    if temperature is not None:
-      options['temperature'] = temperature
-    else:
-      options['temperature'] = _DEFAULT_TEMPERATURE
-    if top_k is not None:
-      options['top_k'] = top_k
-    if top_p is not None:
-      options['top_p'] = top_p
-    if num_threads is not None:
-      options['num_thread'] = num_threads
-    if max_output_tokens is not None:
-      options['num_predict'] = max_output_tokens
-    if num_ctx is not None:
-      options['num_ctx'] = num_ctx
-    else:
-      options['num_ctx'] = _DEFAULT_NUM_CTX
-
-    reserved_top_level = {
-        'model',
-        'prompt',
-        'system',
-        'stop',
-        'format',
-        'stream',
-        'raw',
-    }
-    for key, value in kwargs.items():
-      if value is None:
-        continue
-      if key in reserved_top_level:
-        continue
-      if key not in options:
-        options[key] = value
-
-    api_url = urljoin(
-        model_url if model_url.endswith('/') else model_url + '/',
-        'api/generate',
-    )
-
-    payload: dict[str, Any] = {
-        'model': model,
-        'prompt': prompt,
-        'system': system,
-        'stream': False,
-        'raw': raw,
-        'options': options,
-    }
-    payload['keep_alive'] = keep_alive_value
-
-    if structured_output_format is not None:
-      payload['format'] = structured_output_format
-
-    if stop is not None:
-      payload['stop'] = stop
-
-    request_timeout = timeout if timeout is not None else _DEFAULT_TIMEOUT
-
-    headers = {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-    }
-
-    if self._api_key:
-      if self._auth_scheme:
-        headers[self._auth_header] = f'{self._auth_scheme} {self._api_key}'
-      else:
-        headers[self._auth_header] = self._api_key
-
-    try:
-      response = self._requests.post(
-          api_url,
-          headers=headers,
-          json=payload,
-          timeout=request_timeout,
-      )
-    except self._requests.exceptions.RequestException as e:
-      if isinstance(e, self._requests.exceptions.ReadTimeout):
-        msg = (
-            f'Ollama Model timed out (timeout={request_timeout},'
-            f' num_threads={num_threads})'
-        )
-        raise exceptions.InferenceRuntimeError(
-            msg, original=e, provider='Ollama'
-        ) from e
-      raise exceptions.InferenceRuntimeError(
-          f'Ollama request failed: {str(e)}', original=e, provider='Ollama'
-      ) from e
-
-    response.encoding = 'utf-8'
-    if response.status_code == 200:
-      return response.json()
-    if response.status_code == 404:
-      raise exceptions.InferenceConfigError(
-          f"Can't find Ollama {model}. Try: ollama run {model}"
-      )
-    else:
-      msg = f'Bad status code from Ollama: {response.status_code}'
-      raise exceptions.InferenceRuntimeError(msg, provider='Ollama')
+    pass

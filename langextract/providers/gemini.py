@@ -79,7 +79,7 @@ class GeminiLanguageModel(base_model.BaseLanguageModel):  # pylint: disable=too-
     Returns:
       The GeminiSchema class that supports strict schema constraints.
     """
-    return schemas.gemini.GeminiSchema
+    pass
 
   def apply_schema(self, schema_instance: schema.BaseSchema | None) -> None:
     """Apply a schema instance to this provider.
@@ -87,9 +87,7 @@ class GeminiLanguageModel(base_model.BaseLanguageModel):  # pylint: disable=too-
     Args:
       schema_instance: The schema instance to apply, or None to clear.
     """
-    super().apply_schema(schema_instance)
-    if isinstance(schema_instance, schemas.gemini.GeminiSchema):
-      self.gemini_schema = schema_instance
+    pass
 
   def __init__(
       self,
@@ -193,37 +191,13 @@ class GeminiLanguageModel(base_model.BaseLanguageModel):  # pylint: disable=too-
     Raises:
       InferenceConfigError: If gemini_schema is set but format_type is not JSON.
     """
-    if self.gemini_schema and self.format_type != data.FormatType.JSON:
-      raise exceptions.InferenceConfigError(
-          'Gemini structured output only supports JSON format. '
-          'Set format_type=JSON or use_schema_constraints=False.'
-      )
+    pass
 
   def _process_single_prompt(
       self, prompt: str, config: dict
   ) -> core_types.ScoredOutput:
     """Process a single prompt and return a ScoredOutput."""
-    try:
-      # Apply stored kwargs that weren't already set in config
-      for key, value in self._extra_kwargs.items():
-        if key not in config and value is not None:
-          config[key] = value
-
-      if self.gemini_schema:
-        self._validate_schema_config()
-        config.setdefault('response_mime_type', 'application/json')
-        config.setdefault('response_schema', self.gemini_schema.schema_dict)
-
-      response = self._client.models.generate_content(
-          model=self.model_id, contents=prompt, config=config
-      )
-
-      return core_types.ScoredOutput(score=1.0, output=response.text)
-
-    except Exception as e:
-      raise exceptions.InferenceRuntimeError(
-          f'Gemini API error: {str(e)}', original=e
-      ) from e
+    pass
 
   def infer(
       self, batch_prompts: Sequence[str], **kwargs
@@ -237,104 +211,4 @@ class GeminiLanguageModel(base_model.BaseLanguageModel):  # pylint: disable=too-
     Yields:
       Lists of ScoredOutputs.
     """
-    merged_kwargs = self.merge_kwargs(kwargs)
-
-    config = {
-        'temperature': merged_kwargs.get('temperature', self.temperature),
-    }
-    for key in ('max_output_tokens', 'top_p', 'top_k'):
-      if key in merged_kwargs:
-        config[key] = merged_kwargs[key]
-
-    handled_keys = {'temperature', 'max_output_tokens', 'top_p', 'top_k'}
-    for key, value in merged_kwargs.items():
-      if (
-          key not in handled_keys
-          and key in _API_CONFIG_KEYS
-          and value is not None
-      ):
-        config[key] = value
-
-    # Use batch API if threshold met
-    if self._batch_cfg and self._batch_cfg.enabled:
-      if len(batch_prompts) >= self._batch_cfg.threshold:
-        try:
-          if self.gemini_schema:
-            self._validate_schema_config()
-          schema_dict = (
-              self.gemini_schema.schema_dict if self.gemini_schema else None
-          )
-          # Remove schema fields from config for batch API - they're handled via schema_dict
-          batch_config = dict(config)
-          batch_config.pop('response_mime_type', None)
-          batch_config.pop('response_schema', None)
-          # Extract top-level fields that don't belong in generationConfig
-          system_instruction = batch_config.pop('system_instruction', None)
-          safety_settings = batch_config.pop('safety_settings', None)
-          outputs = gemini_batch.infer_batch(
-              client=self._client,
-              model_id=self.model_id,
-              prompts=batch_prompts,
-              schema_dict=schema_dict,
-              gen_config=batch_config,
-              cfg=self._batch_cfg,
-              system_instruction=system_instruction,
-              safety_settings=safety_settings,
-              project=self.project,
-              location=self.location,
-          )
-        except exceptions.InferenceRuntimeError:
-          raise
-        except Exception as e:
-          raise exceptions.InferenceRuntimeError(
-              f'Gemini Batch API error: {e}', original=e
-          ) from e
-
-        for text in outputs:
-          yield [core_types.ScoredOutput(score=1.0, output=text)]
-        return
-      else:
-        logging.info(
-            'Gemini batch mode enabled but prompt count (%d) is below the'
-            ' threshold (%d); using real-time API. Submit at least %d prompts'
-            ' to trigger batch mode.',
-            len(batch_prompts),
-            self._batch_cfg.threshold,
-            self._batch_cfg.threshold,
-        )
-
-    # Use parallel processing for batches larger than 1
-    if len(batch_prompts) > 1 and self.max_workers > 1:
-      with concurrent.futures.ThreadPoolExecutor(
-          max_workers=min(self.max_workers, len(batch_prompts))
-      ) as executor:
-        future_to_index = {
-            executor.submit(
-                self._process_single_prompt, prompt, config.copy()
-            ): i
-            for i, prompt in enumerate(batch_prompts)
-        }
-
-        results: list[core_types.ScoredOutput | None] = [None] * len(
-            batch_prompts
-        )
-        for future in concurrent.futures.as_completed(future_to_index):
-          index = future_to_index[future]
-          try:
-            results[index] = future.result()
-          except Exception as e:
-            raise exceptions.InferenceRuntimeError(
-                f'Parallel inference error: {str(e)}', original=e
-            ) from e
-
-        for result in results:
-          if result is None:
-            raise exceptions.InferenceRuntimeError(
-                'Failed to process one or more prompts'
-            )
-          yield [result]
-    else:
-      # Sequential processing for single prompt or worker
-      for prompt in batch_prompts:
-        result = self._process_single_prompt(prompt, config.copy())
-        yield [result]  # pylint: disable=duplicate-code
+    pass

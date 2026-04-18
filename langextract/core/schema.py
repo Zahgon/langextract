@@ -111,29 +111,17 @@ class FormatModeSchema(BaseSchema):
       attribute_suffix: str = data.ATTRIBUTE_SUFFIX,
   ) -> FormatModeSchema:
     """Factory method to build a schema instance from example data."""
-    # Default to JSON format
-    return cls(format_type=types.FormatType.JSON)
+    pass
 
   def to_provider_config(self) -> dict[str, Any]:
     """Convert schema to provider-specific configuration."""
-    return {"format": self._format}
+    pass
 
   @property
   def requires_raw_output(self) -> bool:
     """JSON format schemas output raw JSON without fences, YAML does not."""
-    return self._format == "json"
+    pass
 
   def sync_with_provider_kwargs(self, kwargs: dict[str, Any]) -> None:
     """Sync format type with provider kwargs."""
-    if "format_type" in kwargs:
-      self.format_type = kwargs["format_type"]
-      self._format = (
-          "json" if self.format_type == types.FormatType.JSON else "yaml"
-      )
-    if "format" in kwargs:
-      self._format = kwargs["format"]
-      self.format_type = (
-          types.FormatType.JSON
-          if self._format == "json"
-          else types.FormatType.YAML
-      )
+    pass

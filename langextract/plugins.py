@@ -50,13 +50,7 @@ def _safe_entry_points(group: str) -> list:
   Returns:
     List of entry points in the specified group.
   """
-  eps = metadata.entry_points()
-  try:
-    # Python 3.10+
-    return list(eps.select(group=group))
-  except AttributeError:
-    # Python 3.8-3.9
-    return list(getattr(eps, "get")(group, []))
+  pass
 
 
 @functools.lru_cache(maxsize=1)
@@ -66,23 +60,7 @@ def _discovered() -> dict[str, str]:
   Returns:
     Dictionary mapping provider names to import specs.
   """
-  discovered: dict[str, str] = {}
-  for ep in _safe_entry_points("langextract.providers"):
-    # Handle both old and new entry_points API
-    if hasattr(ep, "value"):
-
-      discovered.setdefault(ep.name, ep.value)
-    else:
-      # Legacy API - construct from module and attr
-      value = f"{ep.module}:{ep.attr}" if ep.attr else ep.module
-      discovered.setdefault(ep.name, value)
-
-  if discovered:
-    logging.debug(
-        "Discovered third-party providers: %s", list(discovered.keys())
-    )
-
-  return discovered
+  pass
 
 
 def available_providers(
@@ -99,26 +77,7 @@ def available_providers(
   Returns:
     Dictionary mapping provider names to import specifications.
   """
-
-  providers = dict(_discovered())
-
-  if include_optional:
-    if allow_override:
-      # Third-party can override optional built-ins
-      providers.update(_OPTIONAL_BUILTINS)
-    else:
-      # Optional built-ins override third-party
-      providers = {**providers, **_OPTIONAL_BUILTINS}
-
-  # Always add core built-ins with highest precedence (unless allow_override)
-  if allow_override:
-    # Third-party and optional can override core built-ins
-    providers.update(_BUILTINS)
-  else:
-    # Core built-ins take precedence over everything
-    providers = {**providers, **_BUILTINS}
-
-  return providers
+  pass
 
 
 def _load_class(spec: str) -> type[base_model.BaseLanguageModel]:
@@ -134,49 +93,7 @@ def _load_class(spec: str) -> type[base_model.BaseLanguageModel]:
     ImportError: If the spec is invalid or module cannot be imported.
     TypeError: If the loaded class is not a BaseLanguageModel.
   """
-  module_path, _, class_name = spec.partition(":")
-  if not module_path or not class_name:
-    raise ImportError(
-        f"Invalid provider spec '{spec}' - expected 'module:Class'"
-    )
-
-  try:
-    module = importlib.import_module(module_path)
-  except ImportError as e:
-    raise ImportError(
-        f"Failed to import provider module '{module_path}': {e}"
-    ) from e
-
-  try:
-    cls = getattr(module, class_name)
-  except AttributeError as e:
-    raise ImportError(
-        f"Provider class '{class_name}' not found in module '{module_path}'"
-    ) from e
-
-  # Validate it's a language model
-  if not isinstance(cls, type) or not issubclass(
-      cls, base_model.BaseLanguageModel
-  ):
-    # Fallback: check structural compatibility for non-ABC classes
-    missing = []
-    for method in ("infer", "parse_output"):
-      if not hasattr(cls, method):
-        missing.append(method)
-
-    if missing:
-      raise TypeError(
-          f"{cls} is not a BaseLanguageModel and missing required methods:"
-          f" {missing}"
-      )
-
-    logging.warning(
-        "Provider %s does not inherit from BaseLanguageModel but appears"
-        " compatible",
-        cls,
-    )
-
-  return cls
+  pass
 
 
 @functools.lru_cache(maxsize=None)  # Cache all loaded classes
@@ -200,15 +117,4 @@ def get_provider_class(
                 missing optional dependencies).
     TypeError: If the provider class is not compatible.
   """
-  providers = available_providers(allow_override, include_optional)
-
-  if name not in providers:
-    available = sorted(providers.keys())
-    raise KeyError(
-        f"Unknown provider '{name}'. Available providers:"
-        f" {', '.join(available) if available else 'none'}.\nHint: Did you"
-        " install the necessary extras (e.g., pip install"
-        f" langextract[{name}])?"
-    )
-
-  return _load_class(providers[name])
+  pass

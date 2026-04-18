@@ -53,9 +53,7 @@ class OpenAILanguageModel(base_model.BaseLanguageModel):
   @property
   def requires_fence_output(self) -> bool:
     """OpenAI JSON mode returns raw JSON without fences."""
-    if self.format_type == data.FormatType.JSON:
-      return False
-    return super().requires_fence_output
+    pass
 
   def __init__(
       self,
@@ -118,64 +116,7 @@ class OpenAILanguageModel(base_model.BaseLanguageModel):
       self, prompt: str, config: dict
   ) -> core_types.ScoredOutput:
     """Process a single prompt and return a ScoredOutput."""
-    try:
-      normalized_config = config.copy()
-
-      system_message = ''
-      if self.format_type == data.FormatType.JSON:
-        system_message = (
-            'You are a helpful assistant that responds in JSON format.'
-        )
-      elif self.format_type == data.FormatType.YAML:
-        system_message = (
-            'You are a helpful assistant that responds in YAML format.'
-        )
-
-      messages = [{'role': 'user', 'content': prompt}]
-      if system_message:
-        messages.insert(0, {'role': 'system', 'content': system_message})
-
-      api_params = {
-          'model': self.model_id,
-          'messages': messages,
-          'n': 1,
-      }
-
-      temp = normalized_config.get('temperature', self.temperature)
-      if temp is not None:
-        api_params['temperature'] = temp
-
-      if self.format_type == data.FormatType.JSON:
-        api_params.setdefault('response_format', {'type': 'json_object'})
-
-      if (v := normalized_config.get('max_output_tokens')) is not None:
-        api_params['max_tokens'] = v
-      if (v := normalized_config.get('top_p')) is not None:
-        api_params['top_p'] = v
-      for key in [
-          'frequency_penalty',
-          'presence_penalty',
-          'seed',
-          'stop',
-          'logprobs',
-          'top_logprobs',
-          'reasoning_effort',
-          'response_format',
-      ]:
-        if (v := normalized_config.get(key)) is not None:
-          api_params[key] = v
-
-      response = self._client.chat.completions.create(**api_params)
-
-      # Extract the response text using the v1.x response format
-      output_text = response.choices[0].message.content
-
-      return core_types.ScoredOutput(score=1.0, output=output_text)
-
-    except Exception as e:
-      raise exceptions.InferenceRuntimeError(
-          f'OpenAI API error: {str(e)}', original=e
-      ) from e
+    pass
 
   def infer(
       self, batch_prompts: Sequence[str], **kwargs
@@ -189,63 +130,4 @@ class OpenAILanguageModel(base_model.BaseLanguageModel):
     Yields:
       Lists of ScoredOutputs.
     """
-    merged_kwargs = self.merge_kwargs(kwargs)
-
-    config = {}
-
-    temp = merged_kwargs.get('temperature', self.temperature)
-    if temp is not None:
-      config['temperature'] = temp
-    if 'max_output_tokens' in merged_kwargs:
-      config['max_output_tokens'] = merged_kwargs['max_output_tokens']
-    if 'top_p' in merged_kwargs:
-      config['top_p'] = merged_kwargs['top_p']
-
-    for key in [
-        'frequency_penalty',
-        'presence_penalty',
-        'seed',
-        'stop',
-        'logprobs',
-        'top_logprobs',
-        'reasoning_effort',
-        'response_format',
-    ]:
-      if key in merged_kwargs:
-        config[key] = merged_kwargs[key]
-
-    # Use parallel processing for batches larger than 1
-    if len(batch_prompts) > 1 and self.max_workers > 1:
-      with concurrent.futures.ThreadPoolExecutor(
-          max_workers=min(self.max_workers, len(batch_prompts))
-      ) as executor:
-        future_to_index = {
-            executor.submit(
-                self._process_single_prompt, prompt, config.copy()
-            ): i
-            for i, prompt in enumerate(batch_prompts)
-        }
-
-        results: list[core_types.ScoredOutput | None] = [None] * len(
-            batch_prompts
-        )
-        for future in concurrent.futures.as_completed(future_to_index):
-          index = future_to_index[future]
-          try:
-            results[index] = future.result()
-          except Exception as e:
-            raise exceptions.InferenceRuntimeError(
-                f'Parallel inference error: {str(e)}', original=e
-            ) from e
-
-        for result in results:
-          if result is None:
-            raise exceptions.InferenceRuntimeError(
-                'Failed to process one or more prompts'
-            )
-          yield [result]
-    else:
-      # Sequential processing for single prompt or worker
-      for prompt in batch_prompts:
-        result = self._process_single_prompt(prompt, config.copy())
-        yield [result]  # pylint: disable=duplicate-code
+    pass

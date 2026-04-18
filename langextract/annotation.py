@@ -60,28 +60,7 @@ def _merge_non_overlapping_extractions(
     List of merged extractions with overlaps resolved in favor of earlier
     passes.
   """
-  if not all_extractions:
-    return []
-
-  if len(all_extractions) == 1:
-    return list(all_extractions[0])
-
-  merged_extractions = list(all_extractions[0])
-
-  for pass_extractions in all_extractions[1:]:
-    for extraction in pass_extractions:
-      overlaps = False
-      if extraction.char_interval is not None:
-        for existing_extraction in merged_extractions:
-          if existing_extraction.char_interval is not None:
-            if _extractions_overlap(extraction, existing_extraction):
-              overlaps = True
-              break
-
-      if not overlaps:
-        merged_extractions.append(extraction)
-
-  return merged_extractions
+  pass
 
 
 def _extractions_overlap(
@@ -96,23 +75,7 @@ def _extractions_overlap(
   Returns:
     True if the extractions overlap, False otherwise.
   """
-  if extraction1.char_interval is None or extraction2.char_interval is None:
-    return False
-
-  start1, end1 = (
-      extraction1.char_interval.start_pos,
-      extraction1.char_interval.end_pos,
-  )
-  start2, end2 = (
-      extraction2.char_interval.start_pos,
-      extraction2.char_interval.end_pos,
-  )
-
-  if start1 is None or end1 is None or start2 is None or end2 is None:
-    return False
-
-  # Two intervals overlap if one starts before the other ends
-  return start1 < end2 and start2 < end1
+  pass
 
 
 def _document_chunk_iterator(
@@ -138,26 +101,7 @@ def _document_chunk_iterator(
       is visited more than once. Valid documents prior to the error will be
       returned.
   """
-  visited_ids = set()
-  for document in documents:
-    if tokenizer:
-      tokenized_text = tokenizer.tokenize(document.text or "")
-    else:
-      tokenized_text = document.tokenized_text
-    document_id = document.document_id
-    if restrict_repeats and document_id in visited_ids:
-      raise exceptions.InvalidDocumentError(
-          f"Document id {document_id} is already visited."
-      )
-    chunk_iter = chunking.ChunkIterator(
-        text=tokenized_text,
-        max_char_buffer=max_char_buffer,
-        document=document,
-        tokenizer_impl=tokenizer or tokenizer_lib.RegexTokenizer(),
-    )
-    visited_ids.add(document_id)
-
-    yield from chunk_iter
+  pass
 
 
 class Annotator:
@@ -253,34 +197,7 @@ class Annotator:
     Raises:
       ValueError: If there are no scored outputs during inference.
     """
-    if resolver is None:
-      resolver = resolver_lib.Resolver(format_type=data.FormatType.YAML)
-
-    if extraction_passes == 1:
-      yield from self._annotate_documents_single_pass(
-          documents,
-          resolver,
-          max_char_buffer,
-          batch_length,
-          debug,
-          show_progress,
-          context_window_chars=context_window_chars,
-          tokenizer=tokenizer,
-          **kwargs,
-      )
-    else:
-      yield from self._annotate_documents_sequential_passes(
-          documents,
-          resolver,
-          max_char_buffer,
-          batch_length,
-          debug,
-          extraction_passes,
-          show_progress,
-          context_window_chars=context_window_chars,
-          tokenizer=tokenizer,
-          **kwargs,
-      )
+    pass
 
   def _annotate_documents_single_pass(
       self,
@@ -304,145 +221,7 @@ class Annotator:
     When context_window_chars is set, includes text from the previous chunk as
     context for coreference resolution across chunk boundaries.
     """
-    doc_order: list[str] = []
-    doc_text_by_id: dict[str, str] = {}
-    per_doc: DefaultDict[str, list[data.Extraction]] = collections.defaultdict(
-        list
-    )
-    next_emit_idx = 0
-
-    def _capture_docs(src: Iterable[data.Document]) -> Iterator[data.Document]:
-      """Captures document order and text lazily as chunks are produced."""
-      for document in src:
-        document_id = document.document_id
-        if document_id in doc_text_by_id:
-          raise exceptions.InvalidDocumentError(
-              f"Duplicate document_id: {document_id}"
-          )
-        doc_order.append(document_id)
-        doc_text_by_id[document_id] = document.text or ""
-        yield document
-
-    def _emit_docs_iter(
-        keep_last_doc: bool,
-    ) -> Iterator[data.AnnotatedDocument]:
-      """Yields documents that are guaranteed complete.
-
-      Args:
-        keep_last_doc: If True, retains the most recently started document
-          for additional extractions. If False, emits all remaining documents.
-      """
-      nonlocal next_emit_idx
-      limit = max(0, len(doc_order) - 1) if keep_last_doc else len(doc_order)
-      while next_emit_idx < limit:
-        document_id = doc_order[next_emit_idx]
-        yield data.AnnotatedDocument(
-            document_id=document_id,
-            extractions=per_doc.get(document_id, []),
-            text=doc_text_by_id.get(document_id, ""),
-        )
-        per_doc.pop(document_id, None)
-        doc_text_by_id.pop(document_id, None)
-        next_emit_idx += 1
-
-    chunk_iter = _document_chunk_iterator(
-        _capture_docs(documents), max_char_buffer, tokenizer=tokenizer
-    )
-    batches = chunking.make_batches_of_textchunk(chunk_iter, batch_length)
-
-    model_info = progress.get_model_info(self._language_model)
-    batch_iter = progress.create_extraction_progress_bar(
-        batches, model_info=model_info, disable=not show_progress
-    )
-
-    chars_processed = 0
-
-    prompt_builder = prompting.ContextAwarePromptBuilder(
-        generator=self._prompt_generator,
-        context_window_chars=context_window_chars,
-    )
-
-    try:
-      for batch in batch_iter:
-        if not batch:
-          continue
-
-        prompts = [
-            prompt_builder.build_prompt(
-                chunk.chunk_text, chunk.document_id, chunk.additional_context
-            )
-            for chunk in batch
-        ]
-
-        if show_progress:
-          current_chars = sum(
-              len(text_chunk.chunk_text) for text_chunk in batch
-          )
-          try:
-            batch_iter.set_description(
-                progress.format_extraction_progress(
-                    model_info,
-                    current_chars=current_chars,
-                    processed_chars=chars_processed,
-                )
-            )
-          except AttributeError:
-            pass
-
-        outputs = self._language_model.infer(batch_prompts=prompts, **kwargs)
-        if not isinstance(outputs, list):
-          outputs = list(outputs)
-
-        for text_chunk, scored_outputs in zip(batch, outputs):
-          if not isinstance(scored_outputs, list):
-            scored_outputs = list(scored_outputs)
-          if not scored_outputs:
-            raise exceptions.InferenceOutputError(
-                "No scored outputs from language model."
-            )
-
-          resolved_extractions = resolver.resolve(
-              scored_outputs[0].output,
-              debug=debug,
-              suppress_parse_errors=suppress_parse_errors,
-              **kwargs,
-          )
-
-          token_offset = (
-              text_chunk.token_interval.start_index
-              if text_chunk.token_interval
-              else 0
-          )
-          char_offset = (
-              text_chunk.char_interval.start_pos
-              if text_chunk.char_interval
-              else 0
-          )
-
-          aligned_extractions = resolver.align(
-              resolved_extractions,
-              text_chunk.chunk_text,
-              token_offset,
-              char_offset,
-              tokenizer_inst=tokenizer,
-              **kwargs,
-          )
-
-          for extraction in aligned_extractions:
-            per_doc[text_chunk.document_id].append(extraction)
-
-          if show_progress and text_chunk.char_interval is not None:
-            chars_processed += (
-                text_chunk.char_interval.end_pos
-                - text_chunk.char_interval.start_pos
-            )
-
-        yield from _emit_docs_iter(keep_last_doc=True)
-
-    finally:
-      batch_iter.close()
-
-    yield from _emit_docs_iter(keep_last_doc=False)
+    pass
 
   def _annotate_documents_sequential_passes(
       self,
@@ -458,76 +237,7 @@ class Annotator:
       **kwargs,
   ) -> Iterator[data.AnnotatedDocument]:
     """Sequential extraction passes logic for improved recall."""
-
-    logging.info(
-        "Starting sequential extraction passes for improved recall with %d"
-        " passes.",
-        extraction_passes,
-    )
-
-    document_list = list(documents)
-
-    document_extractions_by_pass: dict[str, list[list[data.Extraction]]] = {}
-    document_texts: dict[str, str] = {}
-    # Preserve text up-front so we can emit documents even if later passes
-    # produce no extractions.
-    for _doc in document_list:
-      document_texts[_doc.document_id] = _doc.text or ""
-
-    for pass_num in range(extraction_passes):
-      logging.info(
-          "Starting extraction pass %d of %d", pass_num + 1, extraction_passes
-      )
-
-      for annotated_doc in self._annotate_documents_single_pass(
-          document_list,
-          resolver,
-          max_char_buffer,
-          batch_length,
-          debug=(debug and pass_num == 0),
-          show_progress=show_progress if pass_num == 0 else False,
-          context_window_chars=context_window_chars,
-          tokenizer=tokenizer,
-          **kwargs,
-      ):
-        doc_id = annotated_doc.document_id
-
-        if doc_id not in document_extractions_by_pass:
-          document_extractions_by_pass[doc_id] = []
-          # Keep first-seen text (already pre-filled above).
-
-        document_extractions_by_pass[doc_id].append(
-            annotated_doc.extractions or []
-        )
-
-    # Emit results strictly in original input order.
-    for doc in document_list:
-      doc_id = doc.document_id
-      all_pass_extractions = document_extractions_by_pass.get(doc_id, [])
-      merged_extractions = _merge_non_overlapping_extractions(
-          all_pass_extractions
-      )
-
-      if debug:
-        total_extractions = sum(
-            len(extractions) for extractions in all_pass_extractions
-        )
-        logging.info(
-            "Document %s: Merged %d extractions from %d passes into "
-            "%d non-overlapping extractions.",
-            doc_id,
-            total_extractions,
-            extraction_passes,
-            len(merged_extractions),
-        )
-
-      yield data.AnnotatedDocument(
-          document_id=doc_id,
-          extractions=merged_extractions,
-          text=document_texts.get(doc_id, doc.text or ""),
-      )
-
-    logging.info("Sequential extraction passes completed.")
+    pass
 
   def annotate_text(
       self,
@@ -567,59 +277,4 @@ class Annotator:
     Returns:
       Resolved annotations from text for document.
     """
-    if resolver is None:
-      resolver = resolver_lib.Resolver(
-          format_type=data.FormatType.YAML,
-      )
-
-    start_time = time.time() if debug else None
-
-    documents = [
-        data.Document(
-            text=text,
-            document_id=None,
-            additional_context=additional_context,
-        )
-    ]
-
-    annotations = list(
-        self.annotate_documents(
-            documents=documents,
-            resolver=resolver,
-            max_char_buffer=max_char_buffer,
-            batch_length=batch_length,
-            debug=debug,
-            extraction_passes=extraction_passes,
-            context_window_chars=context_window_chars,
-            show_progress=show_progress,
-            tokenizer=tokenizer,
-            **kwargs,
-        )
-    )
-    assert (
-        len(annotations) == 1
-    ), f"Expected 1 annotation but got {len(annotations)} annotations."
-
-    if debug and annotations[0].extractions:
-      elapsed_time = time.time() - start_time if start_time else None
-      num_extractions = len(annotations[0].extractions)
-      unique_classes = len(
-          set(e.extraction_class for e in annotations[0].extractions)
-      )
-      num_chunks = len(text) // max_char_buffer + (
-          1 if len(text) % max_char_buffer else 0
-      )
-
-      progress.print_extraction_summary(
-          num_extractions,
-          unique_classes,
-          elapsed_time=elapsed_time,
-          chars_processed=len(text),
-          num_chunks=num_chunks,
-      )
-
-    return data.AnnotatedDocument(
-        document_id=annotations[0].document_id,
-        extractions=annotations[0].extractions,
-        text=annotations[0].text,
-    )
+    pass

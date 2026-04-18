@@ -85,41 +85,27 @@ class TextChunk:
   @property
   def document_id(self) -> str | None:
     """Gets the document ID from the source document."""
-    if self.document is not None:
-      return self.document.document_id
-    return None
+    pass
 
   @property
   def document_text(self) -> tokenizer_lib.TokenizedText | None:
     """Gets the tokenized text from the source document."""
-    if self.document is not None:
-      return self.document.tokenized_text
-    return None
+    pass
 
   @property
   def chunk_text(self) -> str:
     """Gets the chunk text. Raises an error if `document_text` is not set."""
-    if self.document_text is None:
-      raise ValueError("document_text must be set to access chunk_text.")
-    if self._chunk_text is None:
-      self._chunk_text = get_token_interval_text(
-          self.document_text, self.token_interval
-      )
-    return self._chunk_text
+    pass
 
   @property
   def sanitized_chunk_text(self) -> str:
     """Gets the sanitized chunk text."""
-    if self._sanitized_chunk_text is None:
-      self._sanitized_chunk_text = _sanitize(self.chunk_text)
-    return self._sanitized_chunk_text
+    pass
 
   @property
   def additional_context(self) -> str | None:
     """Gets the additional context for prompting from the source document."""
-    if self.document is not None:
-      return self.document.additional_context
-    return None
+    pass
 
   @property
   def char_interval(self) -> data.CharInterval:
@@ -131,13 +117,7 @@ class TextChunk:
     Raises:
       ValueError: If document_text is not set.
     """
-    if self._char_interval is None:
-      if self.document_text is None:
-        raise ValueError("document_text must be set to compute char_interval.")
-      self._char_interval = get_char_interval(
-          self.document_text, self.token_interval
-      )
-    return self._char_interval
+    pass
 
 
 def create_token_interval(
@@ -155,15 +135,7 @@ def create_token_interval(
   Raises:
     ValueError: If the token indices are invalid.
   """
-  if start_index < 0:
-    raise ValueError(f"Start index {start_index} must be positive.")
-  if start_index >= end_index:
-    raise ValueError(
-        f"Start index {start_index} must be < end index {end_index}."
-    )
-  return tokenizer_lib.TokenInterval(
-      start_index=start_index, end_index=end_index
-  )
+  pass
 
 
 def get_token_interval_text(
@@ -190,27 +162,7 @@ def get_token_interval_text(
     TokenUtilError: If tokenizer_lib.tokens_text returns an empty
     string.
   """
-  if token_interval.start_index >= token_interval.end_index:
-    raise ValueError(
-        f"Start index {token_interval.start_index} must be < end index "
-        f"{token_interval.end_index}."
-    )
-  return_string = tokenizer_lib.tokens_text(tokenized_text, token_interval)
-  logging.debug(
-      "Token util returns string: %s for tokenized_text: %s, token_interval:"
-      " %s",
-      return_string,
-      tokenized_text,
-      token_interval,
-  )
-  if tokenized_text.text and not return_string:
-    raise TokenUtilError(
-        "Token util returns an empty string unexpectedly. Number of tokens is"
-        f" tokenized_text: {len(tokenized_text.tokens)}, token_interval is"
-        f" {token_interval.start_index} to {token_interval.end_index}, which"
-        " should not lead to empty string."
-    )
-  return return_string
+  pass
 
 
 def get_char_interval(
@@ -229,18 +181,7 @@ def get_char_interval(
   Raises:
     ValueError: If the token_interval is invalid.
   """
-  if token_interval.start_index >= token_interval.end_index:
-    raise ValueError(
-        f"Start index {token_interval.start_index} must be < end index "
-        f"{token_interval.end_index}."
-    )
-  start_token = tokenized_text.tokens[token_interval.start_index]
-  # Penultimate token prior to interval.end_index
-  final_token = tokenized_text.tokens[token_interval.end_index - 1]
-  return data.CharInterval(
-      start_pos=start_token.char_interval.start_pos,
-      end_pos=final_token.char_interval.end_pos,
-  )
+  pass
 
 
 def _sanitize(text: str) -> str:
@@ -255,11 +196,7 @@ def _sanitize(text: str) -> str:
   Raises:
     ValueError: If the sanitized text is empty.
   """
-
-  sanitized_text = re.sub(r"\s+", " ", text.strip())
-  if not sanitized_text:
-    raise ValueError("Sanitized text is empty.")
-  return sanitized_text
+  pass
 
 
 def make_batches_of_textchunk(
@@ -275,8 +212,7 @@ def make_batches_of_textchunk(
   Yields:
     Batches of TextChunks.
   """
-  for batch in more_itertools.batched(chunk_iter, batch_length):
-    yield list(batch)
+  pass
 
 
 class SentenceIterator:

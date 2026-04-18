@@ -56,13 +56,7 @@ _UNSET = object()
 
 def _json_default(obj: Any) -> Any:
   """Serialize non-JSON-native objects used in provider configurations."""
-  if dataclasses.is_dataclass(obj):
-    return dataclasses.asdict(obj)
-  if isinstance(obj, enum.Enum):
-    return obj.value
-  raise TypeError(
-      f"Object of type {type(obj).__name__} is not JSON serializable"
-  )
+  pass
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -123,20 +117,7 @@ class BatchConfig:
   @classmethod
   def from_dict(cls, d: dict | None) -> BatchConfig:
     """Create BatchConfig from dictionary, using defaults for missing keys."""
-    if d is None:
-      return cls()
-    valid_keys = {f.name for f in dataclasses.fields(cls)}
-    filtered_dict = {k: v for k, v in d.items() if k in valid_keys}
-
-    unknown = sorted(set(d.keys()) - valid_keys)
-    if unknown:
-      logging.warning(
-          "Ignoring unknown batch config keys: %s", ", ".join(unknown)
-      )
-    cfg = cls(**filtered_dict)
-    if cfg.on_job_create is None:
-      object.__setattr__(cfg, "on_job_create", _default_job_create_callback)
-    return cfg
+    pass
 
 
 _TERMINAL_FAIL = frozenset({
@@ -152,31 +133,12 @@ _TERMINAL_OK = frozenset({
 
 def _default_job_create_callback(job: Any) -> None:
   """Default callback to log batch job details."""
-  logging.info("Batch job created successfully: %s", job.name)
-  logging.info("Job State: %s", job.state)
-  # Extract project and job ID for console URL
-  try:
-    # job.name format: projects/{project}/locations/{location}/batchPredictionJobs/{job_id}
-    parts = job.name.split("/")
-    if len(parts) >= 6:
-      job_id = parts[-1]
-      location = parts[3]
-      project = parts[1]
-      logging.info(
-          "Job Console URL:"
-          " https://console.cloud.google.com/vertex-ai/locations/%s/batch-predictions/%s?project=%s",
-          location,
-          job_id,
-          project,
-      )
-  except Exception:
-    pass
+  pass
 
 
 def _snake_to_camel(key: str) -> str:
   """Convert snake_case to camelCase for REST API compatibility."""
-  parts = key.split("_")
-  return parts[0] + "".join(p.title() for p in parts[1:])
+  pass
 
 
 def _is_vertexai_client(client) -> bool:
@@ -188,7 +150,7 @@ def _is_vertexai_client(client) -> bool:
   Returns:
     True if client.vertexai is explicitly True, False otherwise.
   """
-  return getattr(client, "vertexai", False) is True
+  pass
 
 
 def _get_project_location(
@@ -197,24 +159,12 @@ def _get_project_location(
     location: str | None = None,
 ) -> tuple[str | None, str]:
   """Extract project and location from client or arguments."""
-  if project:
-    proj = project
-  else:
-    # Try to get from client (if available in future versions) or env.
-    proj = getattr(client, "project", None) or os.getenv("GOOGLE_CLOUD_PROJECT")
-
-  if location:
-    loc = location
-  else:
-    loc = getattr(client, "location", None) or _DEFAULT_LOCATION
-
-  return proj, loc
+  pass
 
 
 def _get_bucket_name(project: str | None, location: str) -> str:
   """Generate consistent GCS bucket name for batch operations."""
-  base = f"langextract-{project}-{location}-batch".lower()
-  return re.sub(r"[^a-z0-9._-]", "-", base)
+  pass
 
 
 def _ensure_bucket_lifecycle(
@@ -230,30 +180,7 @@ def _ensure_bucket_lifecycle(
     bucket: The GCS bucket to configure.
     retention_days: Number of days to keep objects. If None, no rule is added.
   """
-  if retention_days is None or retention_days <= 0:
-    return
-
-  # Check if rule already exists
-  for rule in bucket.lifecycle_rules:
-    if (
-        rule.get("action", {}).get("type") == "Delete"
-        and rule.get("condition", {}).get("age") == retention_days
-    ):
-      return
-
-  # Add new rule
-  bucket.add_lifecycle_delete_rule(age=retention_days)
-  try:
-    bucket.patch()
-    logging.info(
-        "Added lifecycle rule to bucket %s: delete after %d days",
-        bucket.name,
-        retention_days,
-    )
-  except Exception as e:
-    logging.warning(
-        "Failed to update lifecycle rule for bucket %s: %s", bucket.name, e
-    )
+  pass
 
 
 def _build_request(
@@ -284,25 +211,7 @@ def _build_request(
       * safetySettings: Optional safety settings.
       * generationConfig: Optional generation configuration and schema.
   """
-  request = {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
-
-  if system_instruction:
-    request["systemInstruction"] = {"parts": [{"text": system_instruction}]}
-
-  if safety_settings:
-    request["safetySettings"] = safety_settings
-
-  if schema_dict or gen_config:
-    generation_config = {}
-    if schema_dict:
-      generation_config["responseMimeType"] = _MIME_TYPE_JSON
-      generation_config["responseSchema"] = schema_dict
-    if gen_config:
-      for k, v in gen_config.items():
-        generation_config[_snake_to_camel(k)] = v
-    request["generationConfig"] = generation_config
-
-  return request
+  pass
 
 
 def _submit_file(
@@ -341,49 +250,7 @@ def _submit_file(
   Raises:
     ValueError: If client is not configured for Vertex AI.
   """
-  path = None
-  try:
-    with tempfile.NamedTemporaryFile(
-        "w", suffix=_EXT_JSONL, delete=False, encoding="utf-8"
-    ) as f:
-      path = f.name
-      for idx, req in enumerate(requests):
-        # We use a simple "idx-{N}" key format to track the original order
-        # of prompts, as batch processing may return results out of order.
-        line = {"key": f"{_KEY_IDX}{idx}", "request": req}
-        f.write(json.dumps(line, ensure_ascii=False) + "\n")
-
-    project, location = _get_project_location(client, project, location)
-    bucket_name = _get_bucket_name(project, location)
-    blob_name = f"batch-input/{display}-{uuid.uuid4().hex}.jsonl"
-
-    storage_client = storage.Client(project=project)
-    try:
-      bucket = storage_client.create_bucket(bucket_name, location=location)
-      logging.info("Created GCS bucket: %s", bucket_name)
-    except google_exceptions.Conflict:
-      bucket = storage_client.bucket(bucket_name)
-      logging.info("Using existing GCS bucket: %s", bucket_name)
-
-    if retention_days:
-      _ensure_bucket_lifecycle(bucket, retention_days)
-
-    blob = bucket.blob(blob_name)
-    blob.upload_from_filename(path)
-
-    gcs_uri = f"gs://{bucket.name}/{blob.name}"
-
-    # Create batch job (config and schema are in per-request generationConfig)
-    job = client.batches.create(
-        model=model_id, src=gcs_uri, config={"display_name": display}
-    )
-    return job
-  finally:
-    if path:
-      try:
-        os.unlink(path)
-      except OSError:
-        pass
+  pass
 
 
 class GCSBatchCache:
@@ -397,25 +264,11 @@ class GCSBatchCache:
 
   def _compute_hash(self, key_data: dict) -> str:
     """Compute SHA256 hash of the canonicalized request data."""
-    canonical_json = json.dumps(
-        key_data,
-        sort_keys=True,
-        ensure_ascii=False,
-        default=_json_default,
-    )
-    return hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
+    pass
 
   def _get_single(self, key_hash: str) -> str | None:
     """Fetch single item from GCS."""
-    blob = self._bucket.blob(f"{_CACHE_PREFIX}/{key_hash}{_EXT_JSON}")
-    try:
-      data = json.loads(blob.download_as_text())
-      return data.get("text")
-    except google_exceptions.NotFound:
-      return None
-    except Exception as e:
-      logging.warning("Cache read error for %s: %s", key_hash, e)
-    return None
+    pass
 
   def get_multi(self, key_data_list: Sequence[dict]) -> dict[int, str]:
     """Fetch multiple items from GCS in parallel.
@@ -423,21 +276,7 @@ class GCSBatchCache:
     Returns:
       Dict mapping index in key_data_list to cached text.
     """
-    results = {}
-    # Limit max_workers to 10 to match default HTTP connection pool size.
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-      future_to_idx = {}
-      for idx, key_data in enumerate(key_data_list):
-        key_hash = self._compute_hash(key_data)
-        future = executor.submit(self._get_single, key_hash)
-        future_to_idx[future] = idx
-
-      for future in concurrent.futures.as_completed(future_to_idx):
-        idx = future_to_idx[future]
-        text = future.result()
-        if text is not None:
-          results[idx] = text
-    return results
+    pass
 
   def set_multi(self, items: Sequence[tuple[dict, str]]) -> None:
     """Upload multiple items to GCS in parallel.
@@ -445,31 +284,7 @@ class GCSBatchCache:
     Args:
       items: List of (key_data, result_text) tuples.
     """
-
-    def _upload(text: str, key_data: dict):
-      key_hash = self._compute_hash(key_data)
-      blob = self._bucket.blob(f"{_CACHE_PREFIX}/{key_hash}{_EXT_JSON}")
-      try:
-        blob.upload_from_string(
-            json.dumps({"text": text}, ensure_ascii=False),
-            content_type=_MIME_TYPE_JSON,
-        )
-      except Exception as e:
-        logging.warning(
-            "Cache write error for %s: %s", key_hash, e, exc_info=True
-        )
-
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-      for key_data, text in items:
-        # If text is not a string, try to serialize it
-        if not isinstance(text, str):
-          try:
-            text = json.dumps(text, default=_json_default, ensure_ascii=False)
-          except Exception as e:
-            logging.warning("Serialization error: %s", e)
-            continue
-
-        executor.submit(_upload, text, key_data)
+    pass
 
   def iter_items(self) -> Iterator[tuple[str, str]]:
     """Iterate over all items in the cache.
@@ -477,18 +292,7 @@ class GCSBatchCache:
     Yields:
       Tuple of (key_hash, text_content).
     """
-    blobs = self._bucket.list_blobs(prefix=f"{_CACHE_PREFIX}/")
-    for blob in blobs:
-      if not blob.name.endswith(_EXT_JSON):
-        continue
-      try:
-        key_hash = blob.name.split("/")[-1].replace(_EXT_JSON, "")
-        data = json.loads(blob.download_as_text())
-        text = data.get("text")
-        if text is not None:
-          yield key_hash, text
-      except (json.JSONDecodeError, Exception) as e:
-        logging.warning("Failed to read cache item %s: %s", blob.name, e)
+    pass
 
 
 class _TextResponse(Protocol):
@@ -507,19 +311,7 @@ def _safe_get_nested(data: dict, *keys) -> Any:
   Returns:
     The value at the path, or None if any key doesn't exist.
   """
-  current = data
-  for key in keys:
-    if current is None:
-      return None
-    if isinstance(key, int):
-      if not isinstance(current, list) or len(current) <= key:
-        return None
-      current = current[key]
-    else:
-      if not isinstance(current, dict):
-        return None
-      current = current.get(key)
-  return current
+  pass
 
 
 def _extract_text(resp: _TextResponse | dict[str, Any] | None) -> str | None:
@@ -531,19 +323,7 @@ def _extract_text(resp: _TextResponse | dict[str, Any] | None) -> str | None:
   Returns:
     Extracted text string, or None if not found or invalid.
   """
-  if resp is None:
-    return None
-
-  if hasattr(resp, "text"):
-    text = getattr(resp, "text", None)
-    return text if isinstance(text, str) else None
-
-  if not isinstance(resp, dict):
-    return None
-
-  # Vertex AI format: {"candidates": [{"content": {"parts": [{"text": "..."}]}}]}
-  text = _safe_get_nested(resp, "candidates", 0, "content", "parts", 0, "text")
-  return text if isinstance(text, str) else None
+  pass
 
 
 def _poll_completion(
@@ -563,61 +343,14 @@ def _poll_completion(
     RuntimeError: If the job enters a failed terminal state.
     TimeoutError: If the job does not complete within cfg.timeout.
   """
-  start = time.time()
-  name = job.name
-
-  while True:
-    job = client.batches.get(name=name)
-    state = job.state
-
-    if state in _TERMINAL_OK:
-      return job
-
-    if state in _TERMINAL_FAIL:
-      error_details = job.error or "(no error details)"
-      raise exceptions.InferenceRuntimeError(
-          f"Batch job failed: state={state.name}, name={name}, "
-          f"error={error_details}"
-      )
-
-    if time.time() - start > cfg.timeout:
-      try:
-        client.batches.cancel(name=name)
-      except Exception as e:
-        logging.warning("Failed to cancel timed-out batch job %s: %s", name, e)
-      raise exceptions.InferenceRuntimeError(
-          f"Batch job timed out after {cfg.timeout}s: {name}"
-      )
-
-    time.sleep(cfg.poll_interval)
-    logging.info("Batch job is running... (State: %s)", state.name)
+  pass
 
 
 def _parse_batch_line(
     line: str, outputs: dict[int, str], cfg: BatchConfig
 ) -> None:
   """Parse a single line from batch output JSONL."""
-  try:
-    obj = json.loads(line)
-  except json.JSONDecodeError:
-    return
-
-  error = obj.get("error")
-  if error and not cfg.ignore_item_errors:
-    code = error.get("code") if isinstance(error, dict) else None
-    if code not in (None, 0):
-      raise exceptions.InferenceRuntimeError(f"Batch item error: {error}")
-
-  resp = obj.get("response", {})
-  text = _extract_text(resp) or ""
-
-  key = obj.get("key", "")
-  try:
-    # Extract the original index from the key (e.g., "idx-5" -> 5)
-    idx = int(str(key).rsplit(_KEY_IDX, maxsplit=1)[-1])
-  except (ValueError, IndexError):
-    idx = max(outputs.keys(), default=-1) + 1
-  outputs[idx] = text
+  pass
 
 
 def _extract_from_file(
@@ -643,55 +376,7 @@ def _extract_from_file(
   Raises:
     RuntimeError: If job is missing result location or item has error.
   """
-  if not _is_vertexai_client(client):
-    raise ValueError("Batch API is only supported with Vertex AI.")
-
-  outputs_by_idx: dict[int, str] = {}
-
-  if not job.dest:
-    raise exceptions.InferenceRuntimeError("Vertex AI batch job missing dest")
-  gcs_uri = getattr(job.dest, "gcs_uri", None) or getattr(
-      job.dest, "gcs_output_directory", None
-  )
-  if not gcs_uri:
-    raise exceptions.InferenceRuntimeError(
-        "Vertex AI batch job missing output GCS URI"
-    )
-
-  if not gcs_uri.startswith("gs://"):
-    raise exceptions.InferenceRuntimeError(f"Invalid GCS URI format: {gcs_uri}")
-
-  bucket_name, _, prefix = gcs_uri[5:].partition("/")
-
-  project = getattr(client, "project", None) or os.getenv(
-      "GOOGLE_CLOUD_PROJECT"
-  )
-  storage_client = storage.Client(project=project)
-  bucket = storage_client.bucket(bucket_name)
-
-  # Vertex AI may write multiple output files.
-  blobs = list(bucket.list_blobs(prefix=prefix))
-  if not blobs:
-    raise exceptions.InferenceRuntimeError(
-        f"No output files found in {gcs_uri}"
-    )
-
-  logging.info("Batch API: Downloading results from %s", gcs_uri)
-  logging.info("Batch API: Found %d output files", len(blobs))
-
-  for blob in blobs:
-    if not blob.name.endswith(_EXT_JSONL):
-      continue
-
-    # Stream file line by line to avoid loading entire file into memory.
-    with blob.open("r", encoding="utf-8") as f:
-      for line in f:
-        if not line.strip():
-          continue
-        _parse_batch_line(line, outputs_by_idx, cfg)
-
-  logging.info("Batch API: Parsed %d results", len(outputs_by_idx))
-  return [outputs_by_idx.get(i, "") for i in range(expected_count)]
+  pass
 
 
 def infer_batch(
@@ -737,157 +422,4 @@ def infer_batch(
         (when cfg.ignore_item_errors is False).
     TimeoutError: If batch job doesn't complete within cfg.timeout seconds.
   """
-  if not prompts:
-    return []
-
-  if not _is_vertexai_client(client):
-    raise ValueError(
-        "Batch API is only supported with Vertex AI. To use batch mode, create"
-        " your client with: genai.Client(vertexai=True, project='YOUR_PROJECT',"
-        " location='us-central1'). For Google AI API keys, batch mode is not"
-        " currently supported."
-    )
-
-  # Suppress verbose HTTP logs from underlying libraries
-  std_logging.getLogger("google.auth.transport.requests").setLevel(
-      std_logging.WARNING
-  )
-  std_logging.getLogger("urllib3.connectionpool").setLevel(std_logging.WARNING)
-  std_logging.getLogger("httpx").setLevel(std_logging.WARNING)
-  std_logging.getLogger("httpcore").setLevel(std_logging.WARNING)
-  # Force disable httpx propagation or handlers if level setting fails
-  std_logging.getLogger("httpx").disabled = True
-
-  logging.info("Batch API: Processing %d prompts", len(prompts))
-
-  display_base = f"langextract-batch-{int(time.time())}"
-
-  project, location = _get_project_location(client, project, location)
-  bucket_name = _get_bucket_name(project, location)
-
-  cache = GCSBatchCache(bucket_name, project) if cfg.enable_caching else None
-  if cache:
-    logging.info(
-        "Batch API: Using GCS bucket:"
-        " https://console.cloud.google.com/storage/browser/%s",
-        bucket_name,
-    )
-
-  prompts_to_process: list[tuple[int, str]] = []
-  cached_results: dict[int, str] = {}
-
-  if cache:
-
-    key_data_list = []
-    for prompt in prompts:
-      key_data_list.append({
-          "model_id": model_id,
-          "prompt": prompt,
-          "system_instruction": system_instruction,
-          "gen_config": gen_config,
-          "safety_settings": safety_settings,
-          "schema": schema_dict,
-      })
-
-    cached_results = cache.get_multi(key_data_list)
-
-    for idx, prompt in enumerate(prompts):
-      if idx not in cached_results:
-        prompts_to_process.append((idx, prompt))
-  else:
-    prompts_to_process = list(enumerate(prompts))
-
-  if not prompts_to_process:
-    logging.info("Batch API: All %d prompts found in cache", len(prompts))
-    return [cached_results[i] for i in range(len(prompts))]
-
-  logging.info(
-      "Batch API: %d cached, %d to submit",
-      len(cached_results),
-      len(prompts_to_process),
-  )
-
-  def _process_batch(
-      batch_items: Sequence[tuple[int, str]], display: str
-  ) -> dict[int, str]:
-    """Submit batch job, poll completion, and extract results.
-
-    Returns:
-      Dict mapping original index to result text.
-    """
-    batch_prompts = [p for _, p in batch_items]
-    requests = [
-        _build_request(
-            p, schema_dict, gen_config, system_instruction, safety_settings
-        )
-        for p in batch_prompts
-    ]
-    job = _submit_file(
-        client,
-        model_id,
-        requests,
-        display,
-        cfg.retention_days,
-        project,
-        location,
-    )
-    if cfg.on_job_create:
-      try:
-        cfg.on_job_create(job)
-      except Exception as e:
-        logging.warning("Batch job creation callback failed: %s", e)
-    job = _poll_completion(client, job, cfg)
-    logging.info("Batch job completed successfully.")
-    results = _extract_from_file(
-        client, job, cfg, expected_count=len(batch_prompts)
-    )
-
-    # Map results back to original indices
-    mapped_results = {}
-    for (orig_idx, _), result in zip(batch_items, results):
-      mapped_results[orig_idx] = result
-
-    return mapped_results
-
-  new_results: dict[int, str] = {}
-
-  if (
-      cfg.max_prompts_per_job
-      and len(prompts_to_process) > cfg.max_prompts_per_job
-  ):
-    chunk_size = cfg.max_prompts_per_job
-    for chunk_num, i in enumerate(
-        range(0, len(prompts_to_process), chunk_size)
-    ):
-      chunk_items = prompts_to_process[i : i + chunk_size]
-      chunk_results = _process_batch(
-          chunk_items, f"{display_base}-part-{chunk_num}"
-      )
-      new_results.update(chunk_results)
-  else:
-    new_results = _process_batch(prompts_to_process, display_base)
-
-  if cache:
-    upload_list = []
-    for idx, text in new_results.items():
-      prompt = prompts[idx]
-      key_data = {
-          "model_id": model_id,
-          "prompt": prompt,
-          "system_instruction": system_instruction,
-          "gen_config": gen_config,
-          "safety_settings": safety_settings,
-          "schema": schema_dict,
-      }
-      upload_list.append((key_data, text))
-
-    cache.set_multi(upload_list)
-
-  final_outputs = []
-  for i in range(len(prompts)):
-    if i in cached_results:
-      final_outputs.append(cached_results[i])
-    else:
-      final_outputs.append(new_results.get(i, ""))
-
-  return final_outputs
+  pass

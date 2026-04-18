@@ -124,29 +124,7 @@ class FormatHandler:
     Returns:
       Formatted string for the prompt
     """
-    items = [
-        {
-            ext.extraction_class: ext.extraction_text,
-            f"{ext.extraction_class}{self.attribute_suffix}": (
-                ext.attributes or {}
-            ),
-        }
-        for ext in extractions
-    ]
-
-    if self.use_wrapper and self.wrapper_key:
-      payload = {self.wrapper_key: items}
-    else:
-      payload = items
-
-    if self.format_type == data.FormatType.YAML:
-      formatted = yaml.safe_dump(
-          payload, default_flow_style=False, sort_keys=False
-      )
-    else:
-      formatted = json.dumps(payload, indent=2, ensure_ascii=False)
-
-    return self._add_fences(formatted) if self.use_fences else formatted
+    pass
 
   def parse_output(
       self, text: str, *, strict: bool | None = None
@@ -166,114 +144,21 @@ class FormatHandler:
     Raises:
       FormatError: Various subclasses for specific parsing failures.
     """
-    if not text:
-      raise exceptions.FormatParseError("Empty or invalid input string.")
-
-    content = self._extract_content(text)
-
-    try:
-      parsed = self._parse_with_fallback(content, strict)
-    except (yaml.YAMLError, json.JSONDecodeError) as e:
-      msg = (
-          f"Failed to parse {self.format_type.value.upper()} content:"
-          f" {str(e)[:200]}"
-      )
-      raise exceptions.FormatParseError(msg) from e
-
-    if parsed is None:
-      if self.use_wrapper:
-        raise exceptions.FormatParseError(
-            f"Content must be a mapping with an '{self.wrapper_key}' key."
-        )
-      else:
-        raise exceptions.FormatParseError(
-            "Content must be a list of extractions or a dict."
-        )
-
-    require_wrapper = self.wrapper_key is not None and (
-        self.use_wrapper or bool(strict)
-    )
-
-    if isinstance(parsed, dict):
-      if require_wrapper:
-        if self.wrapper_key not in parsed:
-          raise exceptions.FormatParseError(
-              f"Content must contain an '{self.wrapper_key}' key."
-          )
-        items = parsed[self.wrapper_key]
-      else:
-        if data.EXTRACTIONS_KEY in parsed:
-          items = parsed[data.EXTRACTIONS_KEY]
-        elif self.wrapper_key and self.wrapper_key in parsed:
-          items = parsed[self.wrapper_key]
-        else:
-          items = [parsed]
-    elif isinstance(parsed, list):
-      if require_wrapper and (strict or not self.allow_top_level_list):
-        raise exceptions.FormatParseError(
-            f"Content must be a mapping with an '{self.wrapper_key}' key."
-        )
-      if strict and self.use_wrapper:
-        raise exceptions.FormatParseError(
-            "Strict mode requires a wrapper object."
-        )
-      if not self.allow_top_level_list:
-        raise exceptions.FormatParseError("Top-level list is not allowed.")
-      # Some models return [...] instead of {"extractions": [...]}.
-      items = parsed
-    else:
-      raise exceptions.FormatParseError(
-          f"Expected list or dict, got {type(parsed)}"
-      )
-
-    if not isinstance(items, list):
-      raise exceptions.FormatParseError(
-          "The extractions must be a sequence (list) of mappings."
-      )
-
-    for item in items:
-      if not isinstance(item, dict):
-        raise exceptions.FormatParseError(
-            "Each item in the sequence must be a mapping."
-        )
-      for k in item.keys():
-        if not isinstance(k, str):
-          raise exceptions.FormatParseError(
-              "All extraction keys must be strings (got a non-string key)."
-          )
-
-    return items
+    pass
 
   def _add_fences(self, content: str) -> str:
     """Add code fences around content."""
-    fence_type = self.format_type.value
-    return f"```{fence_type}\n{content.strip()}\n```"
+    pass
 
   def _is_valid_language_tag(
       self, lang: str | None, valid_tags: dict[data.FormatType, set[str]]
   ) -> bool:
     """Check if language tag is valid for the format type."""
-    if lang is None:
-      return True
-    tag = lang.strip().lower()
-    return tag in valid_tags.get(self.format_type, set())
+    pass
 
   def _parse_with_fallback(self, content: str, strict: bool):
     """Parse content, retrying without <think> tags on failure."""
-    try:
-      if self.format_type == data.FormatType.YAML:
-        return yaml.safe_load(content)
-      return json.loads(content)
-    except (yaml.YAMLError, json.JSONDecodeError):
-      if strict:
-        raise
-      # Reasoning models (DeepSeek-R1, QwQ) emit <think> tags before JSON.
-      if _THINK_TAG_RE.search(content):
-        stripped = _THINK_TAG_RE.sub("", content).strip()
-        if self.format_type == data.FormatType.YAML:
-          return yaml.safe_load(stripped)
-        return json.loads(stripped)
-      raise
+    pass
 
   def _extract_content(self, text: str) -> str:
     """Extract content from text, handling fences if configured.
@@ -288,49 +173,7 @@ class FormatHandler:
       FormatParseError: When fences required but not found or multiple
         blocks found.
     """
-    if not self.use_fences:
-      return text.strip()
-
-    matches = list(_FENCE_RE.finditer(text))
-
-    valid_tags = {
-        data.FormatType.YAML: {_YAML_FORMAT, _YML_FORMAT},
-        data.FormatType.JSON: {_JSON_FORMAT},
-    }
-
-    candidates = [
-        m
-        for m in matches
-        if self._is_valid_language_tag(m.group("lang"), valid_tags)
-    ]
-
-    if self.strict_fences:
-      if len(candidates) != 1:
-        if len(candidates) == 0:
-          raise exceptions.FormatParseError(
-              "Input string does not contain valid fence markers."
-          )
-        else:
-          raise exceptions.FormatParseError(
-              "Multiple fenced blocks found. Expected exactly one."
-          )
-      return candidates[0].group("body").strip()
-
-    if len(candidates) == 1:
-      return candidates[0].group("body").strip()
-    elif len(candidates) > 1:
-      raise exceptions.FormatParseError(
-          "Multiple fenced blocks found. Expected exactly one."
-      )
-
-    if matches:
-      if not self.strict_fences and len(matches) == 1:
-        return matches[0].group("body").strip()
-      raise exceptions.FormatParseError(
-          f"No {self.format_type.value} code block found."
-      )
-
-    return text.strip()
+    pass
 
   # ---- Backward compatibility methods (to be removed in v2.0.0) ----
 
@@ -373,53 +216,7 @@ class FormatHandler:
     Returns:
       (format_handler, remaining_resolver_params)
     """
-    rp = dict(resolver_params or {})
-
-    if rp.get("format_handler") is not None:
-      handler = rp.pop("format_handler")
-      for k in list(rp.keys()):
-        if k in cls._LEGACY_FORMAT_KEYS:
-          rp.pop(k, None)
-      return handler, rp
-
-    kwargs = {
-        "format_type": base_format_type,
-        "use_fences": base_use_fences,
-        "attribute_suffix": base_attribute_suffix,
-        "use_wrapper": base_use_wrapper,
-        "wrapper_key": base_wrapper_key if base_use_wrapper else None,
-    }
-
-    mapping = {
-        "fence_output": "use_fences",
-        "format_type": "format_type",
-        "strict_fences": "strict_fences",
-        "require_extractions_key": "use_wrapper",
-        "extraction_attributes_suffix": "attribute_suffix",
-        "attribute_suffix": "attribute_suffix",
-    }
-
-    used_legacy = []
-    for legacy_key, fh_key in mapping.items():
-      if legacy_key in rp and rp[legacy_key] is not None:
-        val = rp.pop(legacy_key)
-        if fh_key == "format_type" and hasattr(val, "value"):
-          val = val.value
-        kwargs[fh_key] = val
-        used_legacy.append(legacy_key)
-
-    if warn_on_legacy and used_legacy:
-      warnings.warn(
-          "Resolver legacy params are deprecated and will be removed in"
-          f" v2.0.0: {used_legacy}. Pass a FormatHandler explicitly via"
-          " `resolver_params={'format_handler': FormatHandler(...)}` or rely"
-          " on defaults configured by the model.",
-          DeprecationWarning,
-          stacklevel=3,
-      )
-
-    handler = cls(**kwargs)
-    return handler, rp
+    pass
 
   @classmethod
   def from_kwargs(cls, **kwargs) -> FormatHandler:
@@ -433,45 +230,4 @@ class FormatHandler:
     Returns:
       FormatHandler configured with legacy parameters.
     """
-    legacy_params = {
-        "fence_output",
-        "format_type",
-        "strict_fences",
-        "require_extractions_key",
-    }
-    used_legacy = legacy_params.intersection(kwargs.keys())
-
-    if used_legacy:
-      warnings.warn(
-          f"Using legacy Resolver parameters {used_legacy} is deprecated. "
-          "Please use FormatHandler directly. "
-          "This compatibility layer will be removed in v2.0.0.",
-          DeprecationWarning,
-          stacklevel=3,
-      )
-
-    fence_output = kwargs.pop("fence_output", True)
-    format_type = kwargs.pop("format_type", None)
-    strict_fences = kwargs.pop("strict_fences", False)
-    require_extractions_key = kwargs.pop("require_extractions_key", True)
-    attribute_suffix = kwargs.pop("attribute_suffix", data.ATTRIBUTE_SUFFIX)
-
-    if format_type is None:
-      format_type = data.FormatType.JSON
-    elif hasattr(format_type, "value"):
-      pass
-    else:
-      format_type = (
-          data.FormatType.JSON
-          if str(format_type).lower() == "json"
-          else data.FormatType.YAML
-      )
-
-    return cls(
-        format_type=format_type,
-        use_wrapper=require_extractions_key,
-        wrapper_key=data.EXTRACTIONS_KEY if require_extractions_key else None,
-        use_fences=fence_output,
-        strict_fences=strict_fences,
-        attribute_suffix=attribute_suffix,
-    )
+    pass

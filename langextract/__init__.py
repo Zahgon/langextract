@@ -52,12 +52,12 @@ _CACHE: Dict[str, Any] = {}
 
 def extract(*args: Any, **kwargs: Any):
   """Top-level API: lx.extract(...)."""
-  return extract_func(*args, **kwargs)
+  pass
 
 
 def visualize(*args: Any, **kwargs: Any):
   """Top-level API: lx.visualize(...)."""
-  return visualization.visualize(*args, **kwargs)
+  pass
 
 
 # PEP 562 lazy loading

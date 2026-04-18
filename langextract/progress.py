@@ -45,37 +45,7 @@ def create_download_progress_bar(
   Returns:
     A configured tqdm progress bar.
   """
-  # Truncate URL if too long, keeping the domain and end
-  if len(url) > max_url_length:
-    parsed = urllib.parse.urlparse(url)
-    domain = parsed.netloc or parsed.hostname or "unknown"
-
-    path_parts = parsed.path.strip("/").split("/")
-    filename = path_parts[-1] if path_parts and path_parts[-1] else "file"
-
-    available = max_url_length - len(domain) - len(filename) - 5
-    if available > 0:
-      url_display = f"{domain}/.../{filename}"
-    else:
-      url_display = url[: max_url_length - 3] + "..."
-  else:
-    url_display = url
-
-  return tqdm.tqdm(
-      total=total_size,
-      unit="B",
-      unit_scale=True,
-      desc=(
-          f"{BLUE}{BOLD}LangExtract{RESET}: Downloading"
-          f" {GREEN}{url_display}{RESET}"
-      ),
-      bar_format=(
-          "{desc}: {percentage:3.0f}%|{bar}| {n_fmt}/{total_fmt}"
-          " [{elapsed}<{remaining}, {rate_fmt}]"
-      ),
-      colour=GOOGLE_BLUE,
-      ncols=ncols,
-  )
+  pass
 
 
 def create_extraction_progress_bar(
@@ -91,15 +61,7 @@ def create_extraction_progress_bar(
   Returns:
     A configured tqdm progress bar.
   """
-  desc = format_extraction_progress(model_info)
-
-  return tqdm.tqdm(
-      iterable,
-      desc=desc,
-      bar_format="{desc} [{elapsed}]",
-      disable=disable,
-      dynamic_ncols=True,
-  )
+  pass
 
 
 def print_download_complete(
@@ -112,16 +74,12 @@ def print_download_complete(
     word_count: Number of words downloaded.
     filename: Name of the downloaded file.
   """
-  print(
-      f"{GREEN}✓{RESET} Downloaded {BOLD}{char_count:,}{RESET} characters "
-      f"({BOLD}{word_count:,}{RESET} words) from {BLUE}{filename}{RESET}",
-      flush=True,
-  )
+  pass
 
 
 def print_extraction_complete() -> None:
   """Print a generic extraction completion message."""
-  print(f"{GREEN}✓{RESET} Extraction processing complete", flush=True)
+  pass
 
 
 def print_extraction_summary(
@@ -140,28 +98,7 @@ def print_extraction_summary(
     chars_processed: Optional number of characters processed.
     num_chunks: Optional number of chunks processed.
   """
-  print(
-      f"{GREEN}✓{RESET} Extracted {BOLD}{num_extractions}{RESET} entities "
-      f"({BOLD}{unique_classes}{RESET} unique types)",
-      flush=True,
-  )
-
-  if elapsed_time is not None:
-    metrics = []
-
-    # Time
-    metrics.append(f"Time: {BOLD}{elapsed_time:.2f}s{RESET}")
-
-    # Speed
-    if chars_processed is not None and elapsed_time > 0:
-      speed = chars_processed / elapsed_time
-      metrics.append(f"Speed: {BOLD}{speed:,.0f}{RESET} chars/sec")
-
-    if num_chunks is not None:
-      metrics.append(f"Chunks: {BOLD}{num_chunks}{RESET}")
-
-    for metric in metrics:
-      print(f"  {CYAN}•{RESET} {metric}", flush=True)
+  pass
 
 
 def create_save_progress_bar(
@@ -176,14 +113,7 @@ def create_save_progress_bar(
   Returns:
     A configured tqdm progress bar.
   """
-  filename = output_path.split("/")[-1]
-  return tqdm.tqdm(
-      desc=(
-          f"{BLUE}{BOLD}LangExtract{RESET}: Saving to {GREEN}{filename}{RESET}"
-      ),
-      unit=" docs",
-      disable=disable,
-  )
+  pass
 
 
 def create_load_progress_bar(
@@ -199,25 +129,7 @@ def create_load_progress_bar(
   Returns:
     A configured tqdm progress bar.
   """
-  filename = file_path.split("/")[-1]
-  if total_size:
-    return tqdm.tqdm(
-        total=total_size,
-        desc=(
-            f"{BLUE}{BOLD}LangExtract{RESET}: Loading {GREEN}{filename}{RESET}"
-        ),
-        unit="B",
-        unit_scale=True,
-        disable=disable,
-    )
-  else:
-    return tqdm.tqdm(
-        desc=(
-            f"{BLUE}{BOLD}LangExtract{RESET}: Loading {GREEN}{filename}{RESET}"
-        ),
-        unit=" docs",
-        disable=disable,
-    )
+  pass
 
 
 def print_save_complete(num_docs: int, file_path: str) -> None:
@@ -227,12 +139,7 @@ def print_save_complete(num_docs: int, file_path: str) -> None:
     num_docs: Number of documents saved.
     file_path: Path to the saved file.
   """
-  filename = file_path.split("/")[-1]
-  print(
-      f"{GREEN}✓{RESET} Saved {BOLD}{num_docs}{RESET} documents to"
-      f" {GREEN}{filename}{RESET}",
-      flush=True,
-  )
+  pass
 
 
 def print_load_complete(num_docs: int, file_path: str) -> None:
@@ -242,12 +149,7 @@ def print_load_complete(num_docs: int, file_path: str) -> None:
     num_docs: Number of documents loaded.
     file_path: Path to the loaded file.
   """
-  filename = file_path.split("/")[-1]
-  print(
-      f"{GREEN}✓{RESET} Loaded {BOLD}{num_docs}{RESET} documents from"
-      f" {GREEN}{filename}{RESET}",
-      flush=True,
-  )
+  pass
 
 
 def get_model_info(language_model: Any) -> str | None:
@@ -259,13 +161,7 @@ def get_model_info(language_model: Any) -> str | None:
   Returns:
     A string describing the model, or None if not available.
   """
-  if hasattr(language_model, "model_id"):
-    return language_model.model_id
-
-  if hasattr(language_model, "model_url"):
-    return language_model.model_url
-
-  return None
+  pass
 
 
 def format_extraction_stats(current_chars: int, processed_chars: int) -> str:
@@ -278,9 +174,7 @@ def format_extraction_stats(current_chars: int, processed_chars: int) -> str:
   Returns:
     Formatted string with colored statistics.
   """
-  current_str = f"{GREEN}{current_chars:,}{RESET}"
-  processed_str = f"{GREEN}{processed_chars:,}{RESET}"
-  return f"current={current_str} chars, processed={processed_str} chars"
+  pass
 
 
 def create_extraction_postfix(current_chars: int, processed_chars: int) -> str:
@@ -293,9 +187,7 @@ def create_extraction_postfix(current_chars: int, processed_chars: int) -> str:
   Returns:
     Formatted string with statistics.
   """
-  current_str = f"{GREEN}{current_chars:,}{RESET}"
-  processed_str = f"{GREEN}{processed_chars:,}{RESET}"
-  return f"current={current_str} chars, processed={processed_str} chars"
+  pass
 
 
 def format_extraction_progress(
@@ -313,19 +205,7 @@ def format_extraction_progress(
   Returns:
     Formatted description string.
   """
-  # Base description
-  if model_info:
-    desc = f"{BLUE}{BOLD}LangExtract{RESET}: model={GREEN}{model_info}{RESET}"
-  else:
-    desc = f"{BLUE}{BOLD}LangExtract{RESET}: Processing"
-
-  # Add stats if provided
-  if current_chars is not None and processed_chars is not None:
-    current_str = f"{GREEN}{current_chars:,}{RESET}"
-    processed_str = f"{GREEN}{processed_chars:,}{RESET}"
-    desc += f", current={current_str} chars, processed={processed_str} chars"
-
-  return desc
+  pass
 
 
 def create_pass_progress_bar(
@@ -340,14 +220,4 @@ def create_pass_progress_bar(
   Returns:
     A configured tqdm progress bar.
   """
-  desc = f"{BLUE}{BOLD}LangExtract{RESET}: Extraction passes"
-  return tqdm.tqdm(
-      total=total_passes,
-      desc=desc,
-      bar_format=(
-          "{desc}: {percentage:3.0f}%|{bar}| {n_fmt}/{total_fmt} [{elapsed}]"
-      ),
-      disable=disable,
-      colour=GOOGLE_BLUE,
-      ncols=100,
-  )
+  pass
